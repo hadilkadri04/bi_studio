@@ -1,0 +1,7 @@
+include README.md
+recursive-include bi_studio *.json
+recursive-include bi_studio *.py
+recursive-include bi_studio *.js
+recursive-include bi_studio *.css
+recursive-include bi_studio *.html
+recursive-include bi_studio *.txt

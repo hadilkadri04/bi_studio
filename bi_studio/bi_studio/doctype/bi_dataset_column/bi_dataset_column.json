@@ -1,0 +1,45 @@
+{
+ "actions": [],
+ "creation": "2026-05-01 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "column_label",
+  "column_name",
+  "data_type",
+  "display_order",
+  "flags_section",
+  "is_numeric",
+  "is_category",
+  "is_date",
+  "distinct_count",
+  "null_count",
+  "sample_values_json"
+ ],
+ "fields": [
+  {"fieldname": "column_label", "fieldtype": "Data", "in_list_view": 1, "label": "Nom affiché"},
+  {"fieldname": "column_name", "fieldtype": "Data", "in_list_view": 1, "label": "Nom interne", "reqd": 1},
+  {"fieldname": "data_type", "fieldtype": "Select", "in_list_view": 1, "label": "Type détecté", "options": "Text\nNumber\nDate"},
+  {"fieldname": "display_order", "fieldtype": "Int", "label": "Ordre"},
+  {"fieldname": "flags_section", "fieldtype": "Section Break", "label": "Profil"},
+  {"default": "0", "fieldname": "is_numeric", "fieldtype": "Check", "label": "Valeur à analyser"},
+  {"default": "0", "fieldname": "is_category", "fieldtype": "Check", "label": "Catégorie ou période"},
+  {"default": "0", "fieldname": "is_date", "fieldtype": "Check", "label": "Période"},
+  {"fieldname": "distinct_count", "fieldtype": "Int", "label": "Valeurs distinctes"},
+  {"fieldname": "null_count", "fieldtype": "Int", "label": "Valeurs vides"},
+  {"fieldname": "sample_values_json", "fieldtype": "Code", "label": "Exemples", "options": "JSON"}
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-05-01 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "BI Studio",
+ "name": "BI Dataset Column",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "idx",
+ "sort_order": "ASC",
+ "states": []
+}
+
