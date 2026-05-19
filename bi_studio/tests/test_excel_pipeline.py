@@ -1,8 +1,8 @@
-"""Unit tests for the new intelligent ETL + Cohere pipeline.
+"""Unit tests for the new intelligent ETL + Gemini pipeline.
 
 These tests do NOT require Frappe to be running: they exercise the pure-Python
 modules (etl_cleaning, column_renamer, dataset_profiler, json_schema,
-dashboard_renderer_data). The Cohere adapter is exercised via mocking.
+dashboard_renderer_data). The Gemini adapter is exercised via mocking.
 """
 from __future__ import annotations
 
@@ -276,11 +276,19 @@ class TestJsonSchemaValidator(unittest.TestCase):
             "main_dimension": "department",
             "date_column": "start_date",
             "table_columns": ["employee_id", "department", "monthly_salary"],
+            "priorities": [
+                {"item": "line_chart", "priority": 1},
+                {"item": "bar_chart", "priority": 2},
+                {"item": "kpi_card", "priority": 3},
+            ],
         }
         spec = build_dashboard_definition_from_intent(intent, self.schema, fallback_title="Fallback")
         self.assertEqual(validate_dashboard_spec(spec, self.schema), [])
         self.assertEqual(spec["schema_version"], "dashboard.v1")
         self.assertTrue(any(widget["type"] == "bar_chart" for widget in spec["widgets"]))
+        self.assertEqual(spec["widgets"][0]["type"], "line_chart")
+        self.assertEqual(spec["widgets"][0]["position"], {"x": 0, "y": 0, "w": 6, "h": 4})
+        self.assertTrue(all("_priority" not in widget for widget in spec["widgets"]))
 
     def test_backend_builds_valid_fallback_when_intent_is_invalid(self):
         spec = build_dashboard_definition_from_intent(
@@ -371,10 +379,8 @@ class TestDashboardBuilderWidgetTypes(unittest.TestCase):
         self.assertEqual(_public_widget_type("table", {}), "table")
 
 
-class TestCohereAdapterMocked(unittest.TestCase):
-    """The adapter must NEVER instantiate a Cohere client. We verify it routes
-    through custom_dashboard.services.ai_gateway.generate_with_cohere.
-    """
+class TestGeminiAdapterMocked(unittest.TestCase):
+    """The adapter uses Gemini structured output and persists the parsed JSON."""
 
     def _make_clean_doc(self, schema_json='{"columns":[]}'):
         doc = MagicMock()
@@ -389,56 +395,62 @@ class TestCohereAdapterMocked(unittest.TestCase):
         doc.preview_json = '[]'
         return doc
 
-    def test_adapter_calls_existing_gateway(self):
-        from bi_studio.api import cohere_dashboard
+    def test_adapter_calls_gemini_structured_output(self):
+        from bi_studio.api import gemini_dashboard
 
         clean_dataset_doc = self._make_clean_doc()
         user_intent = {"analysis_goals": ["salaires"], "preferred_kpis": [], "preferred_dimensions": []}
 
-        prompt = cohere_dashboard.build_cohere_dashboard_prompt(clean_dataset_doc, user_intent=user_intent)
+        prompt = gemini_dashboard.build_gemini_dashboard_prompt(clean_dataset_doc, user_intent=user_intent)
         self.assertIn("system", prompt)
         self.assertIn("user", prompt)
-        # New: prompt asks for full dashboard.v1 spec, not small intent
-        self.assertIn("dashboard.v1", prompt["user"])
+        self.assertIn("response_schema", prompt)
+        self.assertEqual(
+            prompt["response_schema"]["properties"]["chart_types"]["items"]["enum"],
+            ["bar", "line", "pie", "table"],
+        )
+        self.assertIn(
+            "kpi_card",
+            prompt["response_schema"]["properties"]["preferred_widgets"]["items"]["enum"],
+        )
+        self.assertIn("intention analytique", prompt["user"])
         self.assertIn("user_intent", prompt)
         self.assertEqual(prompt["user_intent"], user_intent)
 
-        fake_gateway = MagicMock()
-        # Simulate Cohere returning a full dashboard.v1 spec
-        valid_spec = {
-            "schema_version": "dashboard.v1",
-            "title": "Test",
-            "layout": {"columns": 12, "row_height": 80},
-            "widgets": [],
+        valid_intent = {
+            "title": "Analyse des salaires",
+            "business_angle": "Comprendre les salaires par département",
+            "kpis": ["monthly_salary"],
+            "dimensions": ["department"],
+            "chart_types": ["bar", "table"],
+            "main_metric": "monthly_salary",
+            "main_dimension": "department",
+            "important_columns": ["department", "monthly_salary"],
         }
-        fake_gateway.generate_with_cohere.return_value = {
-            "response": json_dumps(valid_spec),
-            "model": "command-a",
-            "input_tokens": 100,
-            "output_tokens": 200,
+        fake_response = {
+            "modelVersion": "gemini-2.5-flash",
+            "candidates": [
+                {"content": {"parts": [{"text": json_dumps(valid_intent)}]}}
+            ],
         }
         import frappe as _frappe
         fake_doc = MagicMock()
         fake_doc.name = "BI-AI-SPEC-00001"
         fake_doc.raw_response_text = ""
-        with patch.object(cohere_dashboard, "_import_gateway", return_value=fake_gateway), \
+        with patch.object(gemini_dashboard, "_call_gemini_generate_content", return_value=fake_response) as fake_call, \
              patch.object(_frappe, "new_doc", return_value=fake_doc, create=True), \
              patch.object(_frappe, "db", MagicMock(), create=True):
-            spec_doc, parsed = cohere_dashboard.call_cohere_dashboard_generation(
+            spec_doc, parsed = gemini_dashboard.call_gemini_dashboard_generation(
                 prompt, clean_dataset_doc=clean_dataset_doc, import_doc=None,
             )
-            self.assertEqual(parsed.get("schema_version"), "dashboard.v1")
-            fake_gateway.generate_with_cohere.assert_called_once()
-            call_kwargs = fake_gateway.generate_with_cohere.call_args.kwargs
-            self.assertEqual(call_kwargs.get("language"), "fr")
-            self.assertEqual(call_kwargs.get("temperature"), 0)
-            # New: max_tokens increased for full spec generation
-            self.assertGreaterEqual(call_kwargs.get("max_tokens"), 2000)
-            self.assertIn("system_message", call_kwargs)
-            self.assertIn("user_message", call_kwargs)
+            self.assertEqual(parsed.get("business_angle"), "Comprendre les salaires par département")
+            self.assertEqual(parsed.get("main_metric"), "monthly_salary")
+            fake_call.assert_called_once()
+            self.assertEqual(fake_doc.provider, "Gemini")
+            self.assertEqual(fake_doc.model, "gemini-2.5-flash")
 
     def test_prompt_includes_user_intent_section(self):
-        from bi_studio.api import cohere_dashboard
+        from bi_studio.api import gemini_dashboard
 
         clean_dataset_doc = self._make_clean_doc()
         user_intent = {
@@ -446,21 +458,21 @@ class TestCohereAdapterMocked(unittest.TestCase):
             "preferred_kpis": ["monthly_salary"],
             "preferred_dimensions": ["department"],
         }
-        prompt = cohere_dashboard.build_cohere_dashboard_prompt(clean_dataset_doc, user_intent=user_intent)
+        prompt = gemini_dashboard.build_gemini_dashboard_prompt(clean_dataset_doc, user_intent=user_intent)
         self.assertIn("salaires", prompt["user"])
         self.assertIn("congés", prompt["user"])
         self.assertIn("monthly_salary", prompt["user"])
 
     def test_prompt_without_user_intent_still_works(self):
-        from bi_studio.api import cohere_dashboard
+        from bi_studio.api import gemini_dashboard
 
         clean_dataset_doc = self._make_clean_doc()
-        prompt = cohere_dashboard.build_cohere_dashboard_prompt(clean_dataset_doc)
-        self.assertIn("dashboard.v1", prompt["user"])
+        prompt = gemini_dashboard.build_gemini_dashboard_prompt(clean_dataset_doc)
+        self.assertIn("intention analytique", prompt["user"])
         self.assertEqual(prompt["user_intent"], {})
 
     def test_prompt_stays_under_char_limit(self):
-        from bi_studio.api import cohere_dashboard
+        from bi_studio.api import gemini_dashboard
 
         columns = [
             {
@@ -474,9 +486,9 @@ class TestCohereAdapterMocked(unittest.TestCase):
         clean_dataset_doc = self._make_clean_doc(schema_json=json_dumps({"columns": columns}))
         clean_dataset_doc.column_count = len(columns)
 
-        prompt = cohere_dashboard.build_cohere_dashboard_prompt(clean_dataset_doc)
+        prompt = gemini_dashboard.build_gemini_dashboard_prompt(clean_dataset_doc)
         self.assertLessEqual(len(prompt["user"]), 14000)
-        self.assertIn("dashboard.v1", prompt["user"])
+        self.assertIn("FORMAT OBLIGATOIRE", prompt["user"])
 
     def test_parse_intent_unwraps_gateway_raw(self):
         """Legacy small-intent parsing still works for backward compat."""
@@ -488,8 +500,8 @@ class TestCohereAdapterMocked(unittest.TestCase):
         self.assertEqual(intent["title"], "Test")
         self.assertEqual(intent["preferred_widgets"], ["data_table"])
 
-    def test_pipeline_handles_full_dashboard_v1_from_cohere(self):
-        """If Cohere returns a full dashboard.v1, _build_validated_dashboard_from_intent uses it."""
+    def test_pipeline_handles_full_dashboard_v1_from_gemini(self):
+        """If Gemini returns a full dashboard.v1, _build_validated_dashboard_from_intent uses it."""
         df = clean_dataset(_employees_df())["dataframe"]
         renamed = rename_columns_to_readable_names(df)
         profile = profile_dataset(renamed["dataframe"], renamed["column_mapping"], renamed["column_labels"])

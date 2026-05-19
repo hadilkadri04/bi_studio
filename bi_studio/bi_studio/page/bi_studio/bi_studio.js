@@ -90,8 +90,15 @@ class BIStudioApp {
       this.loadBuilderDataset($(event.currentTarget).val()).then(() => this.paintBuilder());
     });
 
-    this.$root.on("input change", "[data-builder-field]", () => {
+    this.$root.on("input", "#bi-builder-title", (event) => {
+      this.state.builder.title = $(event.currentTarget).val();
+    });
+
+    this.$root.on("input change", "[data-builder-field]", (event) => {
       this.syncBuilderForm();
+      if ($(event.currentTarget).attr("data-builder-repaint")) {
+        this.paintBuilder();
+      }
     });
 
     $(document).on("keydown.bi-studio", (event) => {
@@ -944,6 +951,7 @@ class BIStudioApp {
       if (dashboardData) {
         this.state.builder = {
           dashboard: dashboardData.dashboard,
+          title: dashboardData.dashboard.dashboard_name,
           dataset: dashboardData.dataset.name,
           columns: dashboardData.columns,
           widgets: dashboardData.widgets.map((widget) => ({ ...widget, visible: true })),
@@ -951,7 +959,7 @@ class BIStudioApp {
       } else {
         const queryDataset = this.getRoute()[2];
         const dataset = queryDataset || (datasets[0] && datasets[0].name);
-        this.state.builder = { dashboard: null, dataset, columns: [], widgets: [] };
+        this.state.builder = { dashboard: null, title: "Nouveau dashboard", dataset, columns: [], widgets: [] };
       }
       this.loadBuilderDataset(this.state.builder.dataset).then(() => this.paintBuilder());
     });
@@ -966,11 +974,57 @@ class BIStudioApp {
   }
 
   paintBuilder() {
+    return this.paintBuilderWorkspace();
+  }
+
+  paintBuilderWorkspace() {
     const builder = this.state.builder;
+    if (Number.isInteger(this.state.selectedWidget) && this.state.selectedWidget >= builder.widgets.length) {
+      this.state.selectedWidget = null;
+    }
     const numeric = builder.columns.filter((column) => column.semantic_role === "Measure" || column.is_numeric);
     const categories = builder.columns.filter((column) => ["Dimension", "Date Dimension"].includes(column.semantic_role) || column.is_category || column.is_date);
-    const title = builder.dashboard ? builder.dashboard.dashboard_name : "Nouveau dashboard";
-    this.$content.html(`
+    const title = builder.title || (builder.dashboard ? builder.dashboard.dashboard_name : "Nouveau dashboard");
+    const useWorkspaceBuilder = !this.state.legacyBuilder;
+    if (useWorkspaceBuilder) {
+      this.$content.html(`
+      <div class="bi-builder-shell">
+        <div class="bi-builder-nav">
+          <div class="bi-builder-brand">
+            <div class="bi-builder-logo">WZ</div>
+            <div>
+              <div class="bi-builder-brand-name">WIZIOERP</div>
+              <div class="bi-builder-title">${__("Dashboard Builder")}</div>
+            </div>
+          </div>
+          <div class="bi-builder-document">
+            <input class="bi-input bi-builder-name" id="bi-builder-title" value="${this.escapeAttr(title)}" placeholder="${__("Nom du dashboard")}">
+            <select class="bi-select bi-builder-dataset" id="bi-builder-dataset">
+              ${this.state.datasets.map((dataset) => `<option value="${this.escapeAttr(dataset.name)}" ${dataset.name === builder.dataset ? "selected" : ""}>${this.escape(dataset.dataset_name)}</option>`).join("")}
+            </select>
+            <span class="bi-builder-status">${this.formatNumber(builder.widgets.length)} ${__("widgets")}</span>
+          </div>
+          <div class="bi-builder-actions">
+            <button class="btn btn-default" data-action="refresh">${this.icon("refresh-cw")} ${__("Refresh")}</button>
+            <button class="btn btn-default" data-action="builder-preview">${__("Save & Preview")}</button>
+            <button class="btn btn-primary" data-action="builder-save">${__("Save")}</button>
+          </div>
+        </div>
+        <div class="bi-builder-layout">
+          <aside class="bi-builder-panel bi-builder-left-panel">
+            ${this.renderBuilderLeftPanel(numeric, categories)}
+          </aside>
+          <section class="bi-builder-canvas-panel">
+            ${this.renderBuilderCanvas(title)}
+          </section>
+          <aside class="bi-builder-panel bi-builder-inspector">
+            ${this.renderWidgetInspector(numeric, categories)}
+          </aside>
+        </div>
+      </div>
+    `);
+    } else {
+      this.$content.html(`
       ${this.header("Dashboard Builder", "L'utilisateur choisit quoi afficher, le système calcule techniquement.", `
         <button class="btn btn-default" data-action="refresh">${this.icon("refresh-cw")} ${__("Refresh")}</button>
         <button class="btn btn-default" data-action="builder-preview">${__("Preview")}</button>
@@ -1000,6 +1054,7 @@ class BIStudioApp {
         </aside>
       </div>
     `);
+    }
   }
 
   renderWidgetConfig(numeric, categories) {
@@ -1018,12 +1073,199 @@ class BIStudioApp {
     `;
   }
 
-  select(field, options, value) {
-    return `<select class="bi-select" data-builder-field="${field}">${options.map((option) => `<option value="${option}" ${option === value ? "selected" : ""}>${this.escape(option)}</option>`).join("")}</select>`;
+  select(field, options, value, attrs = "") {
+    return `<select class="bi-select" data-builder-field="${field}" ${attrs}>${options.map((option) => `<option value="${this.escapeAttr(option)}" ${option === value ? "selected" : ""}>${this.escape(option)}</option>`).join("")}</select>`;
   }
 
   columnSelect(field, columns, value) {
-    return `<select class="bi-select" data-builder-field="${field}"><option value=""></option>${columns.map((column) => `<option value="${column.column_name}" ${column.column_name === value ? "selected" : ""}>${this.escape(column.column_label)}</option>`).join("")}</select>`;
+    return `<select class="bi-select" data-builder-field="${field}"><option value=""></option>${columns.map((column) => `<option value="${this.escapeAttr(column.column_name)}" ${column.column_name === value ? "selected" : ""}>${this.escape(column.column_label)}</option>`).join("")}</select>`;
+  }
+
+  renderBuilderLeftPanel(numeric, categories) {
+    return `
+      <div class="bi-builder-panel-header">
+        <div>
+          <h3>${__("Build")}</h3>
+          <p>${__("Ajoutez des blocs puis connectez les champs.")}</p>
+        </div>
+      </div>
+      <div class="bi-builder-section">
+        <div class="bi-builder-section-title">${__("Widgets")}</div>
+        <div class="bi-widget-palette">
+          ${this.builderWidgetButton("KPI", "KPI Card", __("KPI"), __("Metric card"))}
+          ${this.builderWidgetButton("Chart", "Bar", __("Bar"), __("Compare values"))}
+          ${this.builderWidgetButton("Chart", "Line", __("Line"), __("Trend over time"))}
+          ${this.builderWidgetButton("Chart", "Pie", __("Pie"), __("Share by category"))}
+          ${this.builderWidgetButton("Table", "Table", __("Table"), __("Detailed rows"))}
+          ${this.builderWidgetButton("Text", "", __("Text"), __("Context note"))}
+        </div>
+      </div>
+      <div class="bi-builder-section">
+        <div class="bi-builder-section-title">${__("Data fields")}</div>
+        ${this.renderBuilderFieldGroup(__("Measures"), numeric)}
+        ${this.renderBuilderFieldGroup(__("Dimensions"), categories)}
+      </div>
+    `;
+  }
+
+  builderWidgetButton(widgetType, chartType, label, description) {
+    return `
+      <button class="bi-widget-palette-item" data-action="builder-add" data-widget-type="${this.escapeAttr(widgetType)}" data-chart-type="${this.escapeAttr(chartType)}">
+        <span>${this.escape(label)}</span>
+        <small>${this.escape(description)}</small>
+      </button>
+    `;
+  }
+
+  renderBuilderFieldGroup(title, columns) {
+    const rows = columns.slice(0, 12).map((column) => `
+      <div class="bi-field-row">
+        <span>${this.escape(column.column_label || column.column_name)}</span>
+        <small>${this.escape(column.semantic_role || (column.is_numeric ? "Measure" : "Field"))}</small>
+      </div>
+    `).join("");
+    return `
+      <div class="bi-field-group">
+        <div class="bi-field-group-title">${this.escape(title)}</div>
+        ${rows || `<div class="bi-builder-empty-line">${__("Aucun champ disponible")}</div>`}
+      </div>
+    `;
+  }
+
+  renderBuilderCanvas(title) {
+    const builder = this.state.builder;
+    return `
+      <div class="bi-builder-canvas-head">
+        <div>
+          <div class="bi-builder-section-title">${__("Canvas")}</div>
+          <h3>${this.escape(title || "Nouveau dashboard")}</h3>
+        </div>
+        <button class="btn btn-default btn-sm" data-action="builder-add">${this.icon("plus")} ${__("Add Widget")}</button>
+      </div>
+      ${builder.widgets.length ? `
+        <div class="bi-builder-grid">
+          ${builder.widgets.map((widget, index) => this.renderBuilderCanvasWidget(widget, index)).join("")}
+        </div>
+      ` : `
+        <div class="bi-builder-empty-canvas">
+          <strong>${__("Start with a widget")}</strong>
+          <span>${__("Choose a widget type from the left panel to compose this dashboard.")}</span>
+          <button class="btn btn-default btn-sm" data-action="builder-add">${this.icon("plus")} ${__("Add chart")}</button>
+        </div>
+      `}
+    `;
+  }
+
+  renderBuilderCanvasWidget(widget, index) {
+    const type = widget.widget_type || "Chart";
+    const chartType = widget.chart_type || (type === "KPI" ? "KPI Card" : "");
+    const active = this.state.selectedWidget === index;
+    const metric = this.builderColumnLabel(widget.value_field);
+    const category = this.builderColumnLabel(widget.category_field);
+    return `
+      <button class="bi-builder-widget ${active ? "is-active" : ""}" data-action="builder-select" data-name="${index}">
+        <div class="bi-builder-widget-head">
+          <div>
+            <strong>${this.escape(widget.title || widget.widget_name || `Widget ${index + 1}`)}</strong>
+            <span>${this.escape(type)}${chartType ? ` / ${this.escape(chartType)}` : ""}</span>
+          </div>
+          <small>#${index + 1}</small>
+        </div>
+        ${this.renderBuilderWidgetPreview(type, chartType)}
+        <div class="bi-builder-widget-meta">
+          <span>${this.escape(metric || __("No metric"))}</span>
+          <span>${this.escape(category || __("No category"))}</span>
+        </div>
+      </button>
+    `;
+  }
+
+  renderBuilderWidgetPreview(type, chartType) {
+    if (type === "KPI") {
+      return `
+        <div class="bi-widget-preview bi-widget-preview-kpi">
+          <div class="bi-preview-number"></div>
+          <div class="bi-preview-lines"><i></i><i></i></div>
+        </div>
+      `;
+    }
+    if (type === "Table") {
+      return `
+        <div class="bi-widget-preview bi-widget-preview-table">
+          <i></i><i></i><i></i><i></i>
+        </div>
+      `;
+    }
+    if (type === "Text") {
+      return `
+        <div class="bi-widget-preview bi-widget-preview-text">
+          <i></i><i></i><i></i>
+        </div>
+      `;
+    }
+    const previewClass = chartType === "Pie" || chartType === "Donut" ? "pie" : chartType === "Line" ? "line" : "bar";
+    return `
+      <div class="bi-widget-preview bi-widget-preview-chart is-${previewClass}">
+        <i></i><i></i><i></i><i></i>
+      </div>
+    `;
+  }
+
+  builderColumnLabel(fieldname) {
+    const column = (this.state.builder.columns || []).find((item) => item.column_name === fieldname);
+    return column && (column.column_label || column.column_name);
+  }
+
+  renderWidgetInspector(numeric, categories) {
+    const index = this.state.selectedWidget;
+    const widget = Number.isInteger(index) ? this.state.builder.widgets[index] : null;
+    if (!widget) {
+      return `
+        <div class="bi-builder-panel-header">
+          <div>
+            <h3>${__("Inspector")}</h3>
+            <p>${__("Select a widget on the canvas.")}</p>
+          </div>
+        </div>
+        <div class="bi-builder-empty-line">${__("No widget selected")}</div>
+      `;
+    }
+    const widgetType = widget.widget_type || "Chart";
+    const isChart = widgetType === "Chart";
+    const usesMetric = ["KPI", "Chart", "Table"].includes(widgetType);
+    const usesCategory = ["Chart", "Table"].includes(widgetType);
+    return `
+      <div class="bi-builder-panel-header">
+        <div>
+          <h3>${__("Inspector")}</h3>
+          <p>${this.escape(widget.title || widget.widget_name || "Widget")}</p>
+        </div>
+        <span class="bi-builder-chip">${this.escape(widgetType)}</span>
+      </div>
+      <div class="bi-builder-section">
+        <div class="bi-builder-section-title">${__("Widget")}</div>
+        <div class="bi-form-row"><label>${__("Name")}</label><input class="bi-input" data-builder-field="title" value="${this.escapeAttr(widget.title || "")}"></div>
+        <div class="bi-form-row"><label>${__("Type")}</label>${this.select("widget_type", ["KPI", "Chart", "Table", "Text"], widgetType, `data-builder-repaint="1"`)}</div>
+        ${isChart ? `<div class="bi-form-row"><label>${__("Chart")}</label>${this.select("chart_type", ["Bar", "Line", "Pie", "Donut", "Histogram", "Gauge", "Combined", "Scatter Plot"], widget.chart_type || "Bar", `data-builder-repaint="1"`)}</div>` : ""}
+      </div>
+      ${usesMetric ? `
+        <div class="bi-builder-section">
+          <div class="bi-builder-section-title">${__("Data")}</div>
+          <div class="bi-form-row"><label>${__("Metric")}</label>${this.columnSelect("value_field", numeric, widget.value_field)}</div>
+          ${usesCategory ? `<div class="bi-form-row"><label>${__("Category or period")}</label>${this.columnSelect("category_field", categories, widget.category_field)}</div>` : ""}
+          <div class="bi-form-row"><label>${__("Calculation")}</label>${this.select("calculation_type", ["Total", "Moyenne", "Minimum", "Maximum", "Nombre", "Nombre unique"], widget.calculation_type || "Total")}</div>
+          ${isChart ? `<div class="bi-form-row"><label>${__("Top N")}</label><input class="bi-input" type="number" min="1" data-builder-field="top_n" value="${this.escapeAttr(widget.top_n || 10)}"></div>` : ""}
+        </div>
+      ` : `
+        <div class="bi-builder-section">
+          <div class="bi-builder-section-title">${__("Content")}</div>
+          <div class="bi-builder-empty-line">${__("Text widgets can be named here and enriched in the saved dashboard.")}</div>
+        </div>
+      `}
+      <div class="bi-builder-danger-zone">
+        <button class="btn btn-danger btn-sm" data-action="builder-delete">${__("Delete widget")}</button>
+      </div>
+    `;
   }
 
   renderAIAnalyses() {
@@ -1203,7 +1445,7 @@ class BIStudioApp {
       this.state.activeTab = name;
       return this.renderDatasetDetail(this.currentDatasetDetail.dataset.name);
     }
-    if (action === "builder-add") return this.builderAddWidget();
+    if (action === "builder-add") return this.builderAddWidget($target.attr("data-widget-type"), $target.attr("data-chart-type"));
     if (action === "builder-select") {
       this.state.selectedWidget = Number(name);
       return this.paintBuilder();
@@ -1293,15 +1535,23 @@ class BIStudioApp {
     return `<button class="btn btn-xs btn-default ${active ? "bi-favorite" : ""}" data-action="favorite" data-type="${referenceDoctype}" data-name="${referenceName}" title="${__("Favoris")}">${this.icon("star")}</button>`;
   }
 
-  builderAddWidget() {
+  builderAddWidget(widgetType = "Chart", chartType = "Bar") {
     const columns = this.state.builder.columns;
     const numeric = columns.find((column) => column.semantic_role === "Measure" || column.is_numeric);
     const category = columns.find((column) => ["Dimension", "Date Dimension"].includes(column.semantic_role) || column.is_category || column.is_date);
+    const type = widgetType || "Chart";
+    const chart = chartType || (type === "KPI" ? "KPI Card" : type === "Table" ? "Table" : type === "Text" ? "" : "Bar");
+    const title = {
+      KPI: "Nouveau KPI",
+      Chart: `Nouveau graphique ${chart}`,
+      Table: "Nouvelle table",
+      Text: "Nouvelle note",
+    }[type] || "Nouveau graphique";
     this.state.builder.widgets.push({
       id: `widget_${Date.now()}`,
-      widget_type: "Chart",
-      title: "Nouveau graphique",
-      chart_type: "Bar",
+      widget_type: type,
+      title,
+      chart_type: chart,
       value_field: numeric && numeric.column_name,
       category_field: category && category.column_name,
       calculation_type: "Total",
@@ -1314,9 +1564,16 @@ class BIStudioApp {
 
   builderDeleteWidget() {
     if (!Number.isInteger(this.state.selectedWidget)) return;
-    this.state.builder.widgets.splice(this.state.selectedWidget, 1);
-    this.state.selectedWidget = null;
-    this.paintBuilder();
+    const remove = () => {
+      this.state.builder.widgets.splice(this.state.selectedWidget, 1);
+      this.state.selectedWidget = null;
+      this.paintBuilder();
+    };
+    if (frappe.confirm) {
+      frappe.confirm(__("Supprimer ce widget ?"), remove);
+      return;
+    }
+    remove();
   }
 
   builderSave() {
@@ -1326,7 +1583,7 @@ class BIStudioApp {
       frappe.msgprint(__("Choisissez un dataset."));
       return;
     }
-    const dashboardTitle = $("#bi-builder-title").val();
+    const dashboardTitle = $("#bi-builder-title").val() || builder.title || "Nouveau dashboard";
     const args = {
       dashboard_title: dashboardTitle,
       dashboard_name: dashboardTitle,
@@ -1350,6 +1607,10 @@ class BIStudioApp {
   syncBuilderForm() {
     const builder = this.state.builder;
     const selectedDataset = $("#bi-builder-dataset").val();
+    const builderTitle = $("#bi-builder-title").val();
+    if (builderTitle !== undefined) {
+      builder.title = builderTitle;
+    }
     if (selectedDataset && selectedDataset !== builder.dataset) {
       builder.dataset = selectedDataset;
     }

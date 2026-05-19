@@ -1,5 +1,5 @@
 """Compute the actual numeric values for KPIs and chart data from the cleaned
-dataframe. Cohere never produces values — only structure.
+dataframe. The LLM never produces values - only structure.
 """
 from __future__ import annotations
 

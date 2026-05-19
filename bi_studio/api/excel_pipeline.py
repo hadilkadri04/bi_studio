@@ -1,11 +1,11 @@
-"""Pipeline: Excel raw -> ETL -> Profile -> userIntent -> Cohere -> Validated spec -> Dashboard.
+"""Pipeline: Excel raw -> ETL -> Profile -> userIntent -> Gemini -> Validated spec -> Dashboard.
 
 Whitelisted entrypoints:
     run_excel_to_dashboard_pipeline(file_url, dataset_title, sheet_name, header_row)
         → Steps 1-5 (ETL). Sets status="ETL Complete" and returns.
 
     submit_user_intent_and_generate(import_name, user_intent_json)
-        → Steps 6-8 (Cohere + Validate + Build). Enqueued after user chooses their
+        → Steps 6-8 (Gemini + Validate + Build). Enqueued after user chooses their
           analysis goals, KPIs and dimensions.
 
     get_pipeline_status(import_name)
@@ -382,7 +382,7 @@ def sync_missing_bi_datasets() -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Dashboard spec building (Cohere output → validated dashboard.v1)
+# Dashboard spec building (Gemini output → validated dashboard.v1)
 # ---------------------------------------------------------------------------
 
 def _build_validated_dashboard_from_intent(
@@ -391,14 +391,13 @@ def _build_validated_dashboard_from_intent(
     dataset_schema: dict[str, Any],
     user_intent: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Build a valid dashboard.v1 from Cohere's response, with anti-redundancy.
+    """Build a valid dashboard.v1 from Gemini's intent, with anti-redundancy.
 
     Strategy:
-    1. Try to interpret spec_doc.response_json as a full dashboard.v1 spec.
-       If valid → apply anti-redundancy → return.
-    2. Otherwise, parse as small intent (legacy) → build deterministically →
+    1. Parse Gemini's small intent → build dashboard.v1 deterministically →
        apply anti-redundancy → return.
-    3. If deterministic build also fails → raise DashboardValidationException.
+    2. Backward compatibility: full dashboard.v1 specs are still accepted.
+    3. If the backend build fails → raise DashboardValidationException.
     """
     from bi_studio.api.dashboard_normalizer import replace_redundant_widgets
     from bi_studio.utils.dashboard_intent import (
@@ -416,7 +415,7 @@ def _build_validated_dashboard_from_intent(
     )
     column_metadata = dataset_schema.get("columns") or []
 
-    # --- Path 1: Cohere returned a full dashboard.v1 spec ---
+    # --- Path 1: Gemini returned a full dashboard.v1 spec ---
     raw_response = spec_doc.response_json or spec_doc.raw_response_text or ""
     try:
         parsed = json.loads(raw_response) if isinstance(raw_response, str) else raw_response
@@ -428,7 +427,7 @@ def _build_validated_dashboard_from_intent(
         errors = validate_dashboard_spec(prepared, dataset_schema)
         if not errors:
             logger.info(
-                "pipeline: spécification Cohere dashboard.v1 valide — %d widgets",
+                "pipeline: spécification Gemini dashboard.v1 valide — %d widgets",
                 len(prepared.get("widgets") or []),
             )
             normalized = replace_redundant_widgets(prepared, column_metadata, user_intent)
@@ -443,7 +442,7 @@ def _build_validated_dashboard_from_intent(
             return prepared
         else:
             logger.warning(
-                "pipeline: spécification Cohere invalide (%d erreur(s)) — "
+                "pipeline: spécification Gemini invalide (%d erreur(s)) — "
                 "fallback intent déterministe: %s",
                 len(errors),
                 errors[:3],
@@ -522,7 +521,7 @@ def submit_user_intent_and_generate(
     import_name: str,
     user_intent_json: str = "{}",
 ) -> dict[str, str]:
-    """Accept user intent and enqueue steps 6-8 (Cohere + Validate + Build).
+    """Accept user intent and enqueue steps 6-8 (Gemini + Validate + Build).
 
     Called by the frontend after the user selects their analysis goals, KPIs,
     and preferred dimensions on the ETL Complete screen.
@@ -691,23 +690,22 @@ def excel_to_etl_job(import_name: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Background job: Cohere + Validate + Build (steps 6-8)
+# Background job: Gemini + Validate + Build (steps 6-8)
 # ---------------------------------------------------------------------------
 
 def _generate_dashboard_from_intent_job(
     import_name: str,
     user_intent: dict[str, Any] | None = None,
 ) -> None:
-    """Background job: run Cohere → validate spec → anti-redundancy → build dashboard.
+    """Background job: run Gemini → validate spec → anti-redundancy → build dashboard.
 
     Args:
         import_name: Name of the BI Dataset Import doc (ETL already complete).
         user_intent: User analysis choices collected by the frontend.
     """
-    from bi_studio.api.cohere_dashboard import (
-        build_cohere_dashboard_prompt,
-        call_cohere_dashboard_generation,
-        create_fallback_dashboard_spec,
+    from bi_studio.api.gemini_dashboard import (
+        build_gemini_dashboard_prompt,
+        call_gemini_dashboard_generation,
     )
     from bi_studio.api.dashboard_builder import build_dashboard_from_spec
 
@@ -728,46 +726,32 @@ def _generate_dashboard_from_intent_job(
         import_doc.save(ignore_permissions=True)
         frappe.db.commit()
 
-    # --- 6. Cohere prompt + call --------------------------------------------
+    # --- 6. Gemini structured intent + call ---------------------------------
     try:
-        log_step(import_name, "Cohere Prompt", "Started")
+        log_step(import_name, "Gemini Prompt", "Started")
         import_doc.status = "Waiting AI"
         import_doc.save(ignore_permissions=True)
         frappe.db.commit()
 
-        prompt_payload = build_cohere_dashboard_prompt(
+        prompt_payload = build_gemini_dashboard_prompt(
             clean_dataset_doc, user_intent=user_intent
         )
-        try:
-            spec_doc, spec_response = call_cohere_dashboard_generation(
-                prompt_payload,
-                clean_dataset_doc=clean_dataset_doc,
-                import_doc=import_doc,
-            )
-            widget_count = len((spec_response or {}).get("widgets") or [])
-            message = (
-                f"Spécification Cohere reçue — "
-                f"{'dashboard.v1' if spec_response.get('schema_version') else 'intent'} | "
-                f"{widget_count} widgets"
-            )
-            logger.info("pipeline: %s", message)
-        except Exception as cohere_exc:
-            frappe.log_error(
-                title="BI Pipeline: fallback spec déterministe",
-                message=traceback.format_exc(),
-            )
-            spec_doc, spec_response = create_fallback_dashboard_spec(
-                prompt_payload,
-                clean_dataset_doc=clean_dataset_doc,
-                import_doc=import_doc,
-                reason=str(cohere_exc),
-            )
-            message = f"IA indisponible, spec déterministe: {cohere_exc}"
-            logger.warning("pipeline: %s", message)
+        spec_doc, spec_response = call_gemini_dashboard_generation(
+            prompt_payload,
+            clean_dataset_doc=clean_dataset_doc,
+            import_doc=import_doc,
+        )
+        message = (
+            f"Intent Gemini reçu — "
+            f"{len((spec_response or {}).get('kpis') or [])} KPI(s), "
+            f"{len((spec_response or {}).get('dimensions') or [])} dimension(s), "
+            f"{len((spec_response or {}).get('chart_types') or [])} type(s) de graphique"
+        )
+        logger.info("pipeline: %s", message)
 
-        log_step(import_name, "Cohere Prompt", "Success", message=message[:5000])
+        log_step(import_name, "Gemini Prompt", "Success", message=message[:5000])
     except Exception as exc:
-        return _fail("Cohere Prompt", exc)
+        return _fail("Gemini Prompt", exc)
 
     # --- 7. Validate + anti-redundancy --------------------------------------
     try:

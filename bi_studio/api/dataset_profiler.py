@@ -1,4 +1,4 @@
-"""Profile a cleaned dataset to produce a schema usable by the Cohere prompt.
+"""Profile a cleaned dataset to produce a schema usable by the LLM prompt.
 
 For each column we compute:
 - detected_type: number, currency, date, category, text, boolean, identifier, unknown
@@ -125,7 +125,7 @@ def profile_dataset(
 
 
 def schema_from_profile(profile: dict[str, Any]) -> dict[str, Any]:
-    """Produce an enriched schema for the Cohere prompt + JSON validator.
+    """Produce an enriched schema for the LLM prompt + JSON validator.
 
     Each column entry contains at minimum:
       name, original_name, label, type, semantic_type, nullable,

@@ -1,6 +1,6 @@
 """Build a BI Dashboard + BI Widget records from a validated AI spec.
 
-Cohere never produces final values: this module computes them from the cleaned
+The LLM never produces final values: this module computes them from the cleaned
 dataset and persists them in BI Widget rows.
 """
 from __future__ import annotations

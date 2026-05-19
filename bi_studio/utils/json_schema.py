@@ -1,6 +1,6 @@
 """Strict dashboard.v1 contract and validators for AI-generated dashboards.
 
-The renderer only accepts a validated ``dashboard.v1`` definition. Cohere may
+The renderer only accepts a validated ``dashboard.v1`` definition. The LLM may
 produce aliases for common keys, so aliases are normalized first, then strict
 schema and business validation reject anything the dashboard engine does not
 understand.
@@ -345,7 +345,7 @@ DASHBOARD_V1_SCHEMA: dict[str, Any] = {
 
 
 def parse_dashboard_json(raw_text: str) -> DashboardDefinition:
-    """Parse a raw Cohere response as a dashboard JSON object.
+    """Parse a raw LLM response as a dashboard JSON object.
 
     The model answer must be directly parseable as JSON. If the shared AI
     gateway wraps a failed JSON parse as {"error": "...", "raw": "..."}, we
@@ -372,7 +372,7 @@ def parse_dashboard_json(raw_text: str) -> DashboardDefinition:
 
 
 def normalize_dashboard_aliases(value: Any) -> Any:
-    """Recursively normalize common Cohere key aliases before strict validation."""
+    """Recursively normalize common LLM key aliases before strict validation."""
     if isinstance(value, list):
         return [normalize_dashboard_aliases(item) for item in value]
     if not isinstance(value, dict):
@@ -428,7 +428,7 @@ def prepare_dashboard_spec(spec: DashboardDefinition, dataset_schema: dict[str, 
 
 
 def validate_dashboard_response(raw_text: str, dataset_schema: dict[str, Any]) -> tuple[DashboardDefinition, list[str]]:
-    """Parse, normalize and validate a raw Cohere response."""
+    """Parse, normalize and validate a raw LLM response."""
     try:
         parsed = parse_dashboard_json(raw_text)
     except DashboardJsonParseError as exc:

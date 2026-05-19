@@ -1,6 +1,6 @@
 """Build validated dashboard.v1 definitions from a small AI intent.
 
-Cohere is intentionally kept away from the final renderer contract. It may only
+The LLM is intentionally kept away from the final renderer contract. It may only
 suggest intent fields; this module chooses safe columns and creates the strict
 dashboard.v1 object that the backend validates before rendering.
 """
@@ -20,6 +20,12 @@ from bi_studio.utils.json_schema import (
 
 INTENT_KEYS = {
     "title",
+    "business_angle",
+    "kpis",
+    "dimensions",
+    "chart_types",
+    "important_columns",
+    "priorities",
     "preferred_widgets",
     "main_metric",
     "main_dimension",
@@ -30,7 +36,7 @@ INTENT_KEYS = {
 
 
 def parse_dashboard_intent(raw_text: str) -> dict[str, Any]:
-    """Parse Cohere's small intent JSON. Invalid intent simply means fallback."""
+    """Parse a legacy small intent JSON. Invalid intent simply means fallback."""
     text = (raw_text or "").strip()
     if not text:
         return {}
@@ -58,8 +64,9 @@ def build_dashboard_definition_from_intent(
     widgets: list[dict[str, Any]] = []
     used_ids: set[str] = set()
 
-    def add_widget(widget: dict[str, Any]) -> None:
+    def add_widget(widget: dict[str, Any], priority: int) -> None:
         widget["id"] = _unique_id(widget["id"], used_ids)
+        widget["_priority"] = priority
         used_ids.add(widget["id"])
         widgets.append(widget)
 
@@ -69,18 +76,15 @@ def build_dashboard_definition_from_intent(
     date_column = normalized.get("date_column")
     preferred_widgets = set(normalized.get("preferred_widgets") or [])
     table_columns = normalized.get("table_columns") or list(columns)[:8]
+    priorities = normalized.get("priorities") or {}
 
-    filter_y = 0
-    top_y = 0
     if "filter" in preferred_widgets and dimension:
         add_widget({
             "id": f"{dimension}_filter",
             "type": "filter",
             "title": f"Filtre {_label(columns[dimension])}",
-            "position": {"x": 0, "y": filter_y, "w": 3, "h": 1},
             "data": {"source": "main", "metric": dimension},
-        })
-        top_y = 1
+        }, _priority_for(priorities, "filter", 5))
 
     if "kpi_card" in preferred_widgets and (metric or first_column):
         if metric:
@@ -89,64 +93,54 @@ def build_dashboard_definition_from_intent(
                 "id": f"total_{metric}",
                 "type": "kpi_card",
                 "title": f"Total {_label(columns[metric])}",
-                "position": {"x": 0, "y": top_y, "w": 3, "h": 2},
                 "data": {"source": "main", "metric": metric, "aggregation": "sum"},
                 "format": format_spec,
-            })
+            }, _priority_for(priorities, "kpi_card", 10))
         else:
             add_widget({
                 "id": "row_count",
                 "type": "kpi_card",
                 "title": "Nombre de lignes",
-                "position": {"x": 0, "y": top_y, "w": 3, "h": 2},
                 "data": {"source": "main", "metric": first_column, "aggregation": "count"},
                 "format": {"type": "number", "decimals": 0},
-            })
+            }, _priority_for(priorities, "kpi_card", 10))
 
-    chart_y = top_y + (2 if any(w["type"] == "kpi_card" for w in widgets) else 0)
-    chart_slots = 0
     if "bar_chart" in preferred_widgets and dimension and metric:
         add_widget({
             "id": f"{metric}_by_{dimension}",
             "type": "bar_chart",
             "title": f"{_label(columns[metric])} par {_label(columns[dimension])}",
-            "position": {"x": 0, "y": chart_y, "w": 6, "h": 4},
             "data": {"source": "main", "x": dimension, "y": metric, "aggregation": "sum"},
             "options": {"orientation": "vertical", "show_legend": True, "stacked": False},
-        })
-        chart_slots += 1
+        }, _priority_for(priorities, "bar_chart", 20))
 
     if "line_chart" in preferred_widgets and date_column and metric:
         add_widget({
             "id": f"{metric}_trend",
             "type": "line_chart",
             "title": f"Évolution {_label(columns[metric])}",
-            "position": {"x": 6 if chart_slots % 2 else 0, "y": chart_y + (chart_slots // 2) * 4, "w": 6, "h": 4},
             "data": {"source": "main", "x": date_column, "y": metric, "aggregation": "sum"},
             "options": {"show_legend": True},
-        })
-        chart_slots += 1
+        }, _priority_for(priorities, "line_chart", 30))
 
     if "pie_chart" in preferred_widgets and dimension and metric:
         add_widget({
             "id": f"{metric}_share_by_{dimension}",
             "type": "pie_chart",
             "title": f"Répartition {_label(columns[metric])} par {_label(columns[dimension])}",
-            "position": {"x": 0, "y": chart_y + ((chart_slots + 1) // 2) * 4, "w": 4, "h": 4},
             "data": {"source": "main", "category": dimension, "value": metric, "aggregation": "sum"},
             "options": {"show_legend": True},
-        })
-        chart_slots += 1
+        }, _priority_for(priorities, "pie_chart", 40))
 
-    max_y = max((int(w["position"]["y"]) + int(w["position"]["h"]) for w in widgets), default=0)
     if ("data_table" in preferred_widgets or not widgets) and table_columns:
         add_widget({
             "id": "details_table",
             "type": "data_table",
             "title": "Détails",
-            "position": {"x": 0, "y": max_y, "w": 12, "h": 5},
             "data": {"source": "main", "columns": table_columns, "limit": 100},
-        })
+        }, _priority_for(priorities, "data_table", 90))
+
+    widgets = _apply_auto_layout(widgets)
 
     return {
         "schema_version": DASHBOARD_SCHEMA_VERSION,
@@ -163,6 +157,7 @@ def normalize_dashboard_intent(
     fallback_title: str,
 ) -> dict[str, Any]:
     lookup = _column_lookup(columns)
+    intent = _normalize_intent_aliases(intent)
     preferred = [
         widget
         for widget in _as_string_list(intent.get("preferred_widgets"))
@@ -203,7 +198,148 @@ def normalize_dashboard_intent(
             if col and col in columns
         ],
         "table_columns": table_columns,
+        "priorities": _parse_priorities(intent.get("priorities")),
     }
+
+
+def _normalize_intent_aliases(intent: dict[str, Any]) -> dict[str, Any]:
+    """Map Gemini's business-facing choices to the existing safe intent fields."""
+    normalized = dict(intent or {})
+
+    if not normalized.get("title") and normalized.get("business_angle"):
+        normalized["title"] = normalized["business_angle"]
+
+    if not normalized.get("main_metric"):
+        kpis = _as_string_list(normalized.get("kpis"))
+        if kpis:
+            normalized["main_metric"] = kpis[0]
+
+    if not normalized.get("main_dimension"):
+        dimensions = _as_string_list(normalized.get("dimensions"))
+        if dimensions:
+            normalized["main_dimension"] = dimensions[0]
+
+    if not normalized.get("table_columns"):
+        important = _as_string_list(normalized.get("important_columns"))
+        if important:
+            normalized["table_columns"] = important
+
+    if not normalized.get("preferred_widgets"):
+        widgets = []
+        for chart_type in _as_string_list(normalized.get("chart_types")):
+            mapped = _chart_type_to_widget(chart_type)
+            if mapped and mapped not in widgets:
+                widgets.append(mapped)
+        if widgets:
+            normalized["preferred_widgets"] = ["kpi_card", *widgets, "data_table"]
+
+    return normalized
+
+
+def _parse_priorities(value: Any) -> dict[str, int]:
+    priorities: dict[str, int] = {}
+    if not isinstance(value, list):
+        return priorities
+    for row in value:
+        if not isinstance(row, dict):
+            continue
+        key = _priority_key(row.get("item") or row.get("widget") or row.get("type"))
+        if not key:
+            continue
+        try:
+            priority = int(row.get("priority"))
+        except Exception:
+            continue
+        if priority > 0:
+            priorities[key] = priority
+    return priorities
+
+
+def _priority_for(priorities: dict[str, int], widget_type: str, fallback: int) -> int:
+    return int(priorities.get(_priority_key(widget_type), fallback))
+
+
+def _priority_key(value: Any) -> str:
+    text = _lookup_key(value)
+    return _chart_type_to_widget(text) or text.replace(" ", "_")
+
+
+def _apply_auto_layout(widgets: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    ordered = sorted(
+        widgets,
+        key=lambda widget: (
+            int(widget.get("_priority") or 999),
+            _type_rank(widget.get("type")),
+            str(widget.get("id") or ""),
+        ),
+    )
+
+    laid_out: list[dict[str, Any]] = []
+    cursor_x = 0
+    cursor_y = 0
+    row_height = 0
+
+    for widget in ordered:
+        width, height = _widget_size(widget.get("type"))
+        if cursor_x and cursor_x + width > LAYOUT_COLUMNS:
+            cursor_x = 0
+            cursor_y += row_height
+            row_height = 0
+
+        widget["position"] = {"x": cursor_x, "y": cursor_y, "w": width, "h": height}
+        widget.pop("_priority", None)
+        laid_out.append(widget)
+
+        cursor_x += width
+        row_height = max(row_height, height)
+        if cursor_x >= LAYOUT_COLUMNS:
+            cursor_x = 0
+            cursor_y += row_height
+            row_height = 0
+
+    return laid_out
+
+
+def _widget_size(widget_type: Any) -> tuple[int, int]:
+    if widget_type == "filter":
+        return 3, 1
+    if widget_type == "kpi_card":
+        return 3, 2
+    if widget_type == "data_table":
+        return 12, 5
+    return 6, 4
+
+
+def _type_rank(widget_type: Any) -> int:
+    return {
+        "filter": 0,
+        "kpi_card": 1,
+        "bar_chart": 2,
+        "line_chart": 3,
+        "pie_chart": 4,
+        "data_table": 5,
+    }.get(str(widget_type), 99)
+
+
+def _chart_type_to_widget(value: Any) -> str | None:
+    text = _lookup_key(value)
+    mapping = {
+        "bar": "bar_chart",
+        "bar chart": "bar_chart",
+        "column": "bar_chart",
+        "line": "line_chart",
+        "line chart": "line_chart",
+        "trend": "line_chart",
+        "pie": "pie_chart",
+        "pie chart": "pie_chart",
+        "donut": "pie_chart",
+        "table": "data_table",
+        "data table": "data_table",
+        "filter": "filter",
+        "kpi": "kpi_card",
+        "kpi card": "kpi_card",
+    }
+    return mapping.get(text)
 
 
 def _column_index(schema: dict[str, Any]) -> dict[str, dict[str, Any]]:

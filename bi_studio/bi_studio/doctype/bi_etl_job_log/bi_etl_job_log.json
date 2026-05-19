@@ -16,7 +16,7 @@
  ],
  "fields": [
   {"fieldname": "dataset_import", "fieldtype": "Link", "in_list_view": 1, "label": "Import dataset", "options": "BI Dataset Import"},
-  {"fieldname": "job_type", "fieldtype": "Select", "in_list_view": 1, "label": "Type de job", "options": "Profiling\nTransform\nDashboard Generation\nAI Interpretation\nExtract\nClean\nProfile\nRename Columns\nCohere Prompt\nValidate AI JSON\nBuild Dashboard\nCompute Widget", "reqd": 1},
+  {"fieldname": "job_type", "fieldtype": "Select", "in_list_view": 1, "label": "Type de job", "options": "Profiling\nTransform\nDashboard Generation\nAI Interpretation\nExtract\nClean\nProfile\nRename Columns\nGemini Prompt\nValidate AI JSON\nBuild Dashboard\nCompute Widget", "reqd": 1},
   {"fieldname": "status", "fieldtype": "Select", "in_list_view": 1, "label": "Statut", "options": "Started\nSuccess\nFailed", "reqd": 1},
   {"fieldname": "started_on", "fieldtype": "Datetime", "label": "Début"},
   {"fieldname": "finished_on", "fieldtype": "Datetime", "label": "Fin"},
@@ -37,4 +37,3 @@
  "sort_order": "DESC",
  "states": []
 }
-

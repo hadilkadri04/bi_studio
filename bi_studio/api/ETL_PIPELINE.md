@@ -89,7 +89,7 @@ def run_excel_to_dashboard_pipeline(
 3. Rename Columns
 4. Profile
 5. Save clean dataset
-6. Cohere Prompt
+6. Gemini Prompt
 7. Validate AI JSON
 8. Build Dashboard
 
@@ -98,9 +98,9 @@ Extrait de l'orchestration :
 ```python
 def excel_to_dashboard_job(import_name: str) -> None:
     """Background job: run the full pipeline end-to-end."""
-    from bi_studio.api.cohere_dashboard import (
-        build_cohere_dashboard_prompt,
-        call_cohere_dashboard_generation,
+    from bi_studio.api.gemini_dashboard import (
+        build_gemini_dashboard_prompt,
+        call_gemini_dashboard_generation,
         create_fallback_dashboard_spec,
     )
     from bi_studio.api.dashboard_builder import build_dashboard_from_spec
@@ -428,7 +428,7 @@ def profile_dataset(
     }
 ```
 
-Le schéma compact alimente ensuite le prompt Cohere et le validateur JSON :
+Le schéma compact alimente ensuite le prompt Gemini et le validateur JSON :
 
 ```python
 def schema_from_profile(profile: dict[str, Any]) -> dict[str, Any]:
@@ -602,18 +602,18 @@ Ce qui suit n'est pas strictement ETL, mais fait partie du pipeline automatique 
 Fichier : `api/excel_pipeline.py`
 
 ```python
-log_step(import_name, "Cohere Prompt", "Started")
+log_step(import_name, "Gemini Prompt", "Started")
 import_doc.status = "Waiting AI"
 import_doc.save(ignore_permissions=True)
 frappe.db.commit()
 
-prompt_payload = build_cohere_dashboard_prompt(clean_dataset_doc)
+prompt_payload = build_gemini_dashboard_prompt(clean_dataset_doc)
 try:
-    spec_doc, spec_json = call_cohere_dashboard_generation(
+    spec_doc, spec_json = call_gemini_dashboard_generation(
         prompt_payload, clean_dataset_doc=clean_dataset_doc, import_doc=import_doc,
     )
-    message = "Intention Cohere reçue."
-except Exception as cohere_exc:
+    message = "Spécification Gemini reçue."
+except Exception as gemini_exc:
     frappe.log_error(
         title="BI Pipeline: fallback intention déterministe",
         message=traceback.format_exc(),
@@ -622,10 +622,10 @@ except Exception as cohere_exc:
         prompt_payload,
         clean_dataset_doc=clean_dataset_doc,
         import_doc=import_doc,
-        reason=str(cohere_exc),
+        reason=str(gemini_exc),
     )
-    message = f"IA indisponible ou invalide, intention déterministe utilisée: {cohere_exc}"
-log_step(import_name, "Cohere Prompt", "Success", message=message[:5000])
+    message = f"IA indisponible ou invalide, intention déterministe utilisée: {gemini_exc}"
+log_step(import_name, "Gemini Prompt", "Success", message=message[:5000])
 ```
 
 ### Validation JSON
@@ -1120,7 +1120,7 @@ def log_step(
 | `api/etl_cleaning.py` | Nettoyage des données, parsing numérique/date, détection doublons/constantes/erreurs |
 | `api/column_renamer.py` | Normalisation des noms de colonnes et labels français |
 | `api/dataset_profiler.py` | Profilage des colonnes et génération du schéma compact |
-| `api/cohere_dashboard.py` | Construction du prompt et persistance de la spec IA/fallback |
+| `api/gemini_dashboard.py` | Construction du prompt Gemini, appel structuré et persistance de la spec IA/fallback |
 | `api/dashboard_builder.py` | Construction des documents dashboard à partir de la spec validée |
 | `api/importer.py` | Ancien flux d'import et preview Excel |
 | `api/profiling.py` | Ancien flux de profiling et mapping initial |

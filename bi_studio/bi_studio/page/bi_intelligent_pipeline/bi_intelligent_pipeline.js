@@ -17,7 +17,7 @@ const STEP_LABELS = {
   "Rename Columns": "Renommage des colonnes",
   Profile: "Profilage du jeu de données",
   "ETL Complete": "ETL terminé",
-  "Cohere Prompt": "Génération JSON par l'IA",
+  "Gemini Prompt": "Génération JSON structurée par l'IA",
   "Validate AI JSON": "Validation du JSON",
   "Build Dashboard": "Construction du tableau de bord",
 };
