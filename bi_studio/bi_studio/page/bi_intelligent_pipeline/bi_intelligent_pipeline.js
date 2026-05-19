@@ -1,15 +1,48 @@
 frappe.pages["bi_intelligent_pipeline"].on_page_load = function (wrapper) {
   frappe.ui.make_app_page({
     parent: wrapper,
-    title: __("Générateur IA"),
+    title: __("Importer un dataset"),
     single_column: true,
   });
+  activateBIStudioSidebar();
   wrapper.bi_pipeline = new BIIntelligentPipeline(wrapper);
 };
 
 frappe.pages["bi_intelligent_pipeline"].on_page_show = function (wrapper) {
+  activateBIStudioSidebar();
+  wrapper.page && wrapper.page.set_title(__("Importer un dataset"));
   wrapper.bi_pipeline && wrapper.bi_pipeline.refresh();
 };
+
+function getBIStudioSidebarItems() {
+  const adminDependsOn = "frappe.session.user === 'Administrator' || frappe.user.has_role('System Manager')";
+  return [
+    { label: "BI Studio", type: "Link", link_type: "URL", url: "/desk/bi_studio", icon: "bar-chart-3", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
+    { label: "Importer", type: "Link", link_type: "URL", url: "/desk/bi_intelligent_pipeline", icon: "upload-cloud", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
+    { label: "Données", type: "Section Break", child: 0, collapsible: 1, indent: 0, keep_closed: 0, show_arrow: 0 },
+    { label: "Datasets", type: "Link", link_type: "URL", url: "/desk/bi_studio/datasets", icon: "database", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
+    { label: "Dashboards IA", type: "Link", link_type: "URL", url: "/desk/bi_studio/dashboards", icon: "layout-dashboard", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
+    { label: "Administration", type: "Section Break", display_depends_on: adminDependsOn, child: 0, collapsible: 1, indent: 0, keep_closed: 0, show_arrow: 0 },
+    { label: "Importations", type: "Link", link_type: "URL", url: "/desk/bi_studio/admin/imports", icon: "list-filter", display_depends_on: adminDependsOn, child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
+  ];
+}
+
+function activateBIStudioSidebar() {
+  $("body").addClass("bi-studio-active");
+  frappe.boot.workspace_sidebar_item = frappe.boot.workspace_sidebar_item || {};
+  frappe.boot.workspace_sidebar_item["bi studio"] = {
+    label: "BI Studio",
+    items: getBIStudioSidebarItems(),
+    header_icon: "bar-chart-3",
+    module: "Desk",
+    app: "bi_studio",
+  };
+  if (frappe.app && frappe.app.sidebar) {
+    frappe.app.sidebar.setup("BI Studio");
+    frappe.app.sidebar.wrapper.show();
+    frappe.app.sidebar.set_active_workspace_item();
+  }
+}
 
 const STEP_LABELS = {
   Extract: "Extraction des données",
