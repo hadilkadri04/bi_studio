@@ -73,11 +73,11 @@ class BIIntelligentPipeline {
       <div class="bi-pipeline-hero">
         <div class="bi-pipeline-hero-text">
           <span class="bi-pipeline-eyebrow">${frappe.utils.icon ? frappe.utils.icon("sparkles", "sm") : ""} Pipeline IA</span>
-          <h2>Générez un tableau de bord à partir d'un fichier Excel</h2>
+          <h2>Générez un tableau de bord à partir d'un fichier Excel ou CSV</h2>
           <p>Importez votre fichier, l'IA profile vos données, vous choisissez vos analyses, et votre dashboard est prêt.</p>
         </div>
         <ol class="bi-pipeline-steps-static">
-          <li><span>1</span><strong>Importer</strong><em>Excel .xlsx ou .xls</em></li>
+          <li><span>1</span><strong>Importer</strong><em>Excel .xlsx/.xls ou CSV</em></li>
           <li><span>2</span><strong>ETL</strong><em>Nettoyage &amp; profilage</em></li>
           <li><span>3</span><strong>Vos choix</strong><em>KPIs &amp; axes</em></li>
           <li><span>4</span><strong>Génération IA</strong><em>Spécification JSON</em></li>
@@ -97,15 +97,15 @@ class BIIntelligentPipeline {
           </div>
           <div class="bi-form-row">
             <label>Feuille Excel (optionnel)</label>
-            <input type="text" class="bi-input" id="bi-pipeline-sheet" placeholder="Détection automatique" />
+            <input type="text" class="bi-input" id="bi-pipeline-sheet" placeholder="Ignoré pour CSV" />
           </div>
           <div class="bi-form-row">
             <label>Ligne d'en-tête (optionnel)</label>
             <input type="number" class="bi-input" id="bi-pipeline-header" min="0" placeholder="Détection automatique" />
           </div>
           <div class="bi-form-row bi-pipeline-file-row">
-            <label>Fichier Excel</label>
-            <input type="file" class="bi-input" id="bi-pipeline-file" accept=".xlsx,.xls" />
+            <label>Fichier Excel ou CSV</label>
+            <input type="file" class="bi-input" id="bi-pipeline-file" accept=".xlsx,.xls,.csv" />
           </div>
         </div>
         <div class="bi-pipeline-cta">
@@ -124,7 +124,7 @@ class BIIntelligentPipeline {
     const $btn = this.$root.find("#bi-pipeline-launch");
     const fileInput = this.$root.find("#bi-pipeline-file")[0];
     if (!fileInput.files || !fileInput.files.length) {
-      frappe.msgprint("Veuillez sélectionner un fichier Excel.");
+      frappe.msgprint("Veuillez sélectionner un fichier Excel ou CSV.");
       return;
     }
     $btn.prop("disabled", true).text("Téléversement en cours...");

@@ -1,6 +1,6 @@
 MAX_IMPORT_ROWS = 1000
 
-ALLOWED_IMPORT_EXTENSIONS = [".xlsx", ".xls"]
+ALLOWED_IMPORT_EXTENSIONS = [".xlsx", ".xls", ".csv"]
 
 ALLOWED_DATASET_EXPORT_EXTENSIONS = [".xlsx"]
 

@@ -40,16 +40,26 @@ def _is_favorite(reference_doctype: str, reference_name: str) -> bool:
 
 def _dashboard_list_row(row: dict) -> dict:
 	row["is_favorite"] = _is_favorite("BI Dashboard", row["name"])
+	row["dataset_name"] = frappe.db.get_value("BI Dataset", row.get("dataset"), "dataset_name") if row.get("dataset") else None
+	row["widget_count"] = frappe.db.count("BI Widget", {"dashboard": row["name"]}) or frappe.db.count(
+		"BI Dashboard Widget",
+		{"parent": row["name"], "parenttype": "BI Dashboard"},
+	)
 	return row
 
 
 @frappe.whitelist()
-def get_dashboards(search: str | None = None, dataset: str | None = None, limit: int = 100):
-	"""Liste les dashboards visibles par l'utilisateur courant."""
+def get_dashboards(search: str | None = None, dataset: str | None = None, limit: int = 100, ai_only: int = 1):
+	"""Liste les dashboards visibles par l'utilisateur courant.
+
+	Par défaut, l'interface produit n'affiche que les dashboards générés par l'IA.
+	"""
 	ensure_authenticated()
 	filters: dict[str, Any] = {}
 	if dataset:
 		filters["dataset"] = dataset
+	if int(ai_only or 0):
+		filters["dashboard_type"] = "AI Generated"
 	or_filters = {}
 	if search:
 		or_filters = {

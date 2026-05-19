@@ -21,12 +21,12 @@ class BIStudioApp {
       activeTab: "overview",
       datasets: [],
       dashboards: [],
-      favorites: [],
       listFilters: {
         datasets: { search: "", period: "all", sort: "date_desc" },
         dashboards: { search: "", period: "all", sort: "date_desc" },
-        favorites: { search: "", period: "all", sort: "date_desc" },
+        imports: { search: "", period: "all", sort: "date_desc" },
       },
+      datasetTable: { start: 0, pageLength: 50, search: "", orderBy: "", orderDir: "asc" },
       selectedWidget: null,
       builder: { dashboard: null, dataset: null, columns: [], widgets: [] },
       };
@@ -85,20 +85,9 @@ class BIStudioApp {
       this.updateListFilter($target.attr("data-list"), $target.attr("data-field"), $target.val());
     });
 
-    this.$root.on("change", "#bi-builder-dataset", (event) => {
-      this.syncBuilderForm();
-      this.loadBuilderDataset($(event.currentTarget).val()).then(() => this.paintBuilder());
-    });
-
-    this.$root.on("input", "#bi-builder-title", (event) => {
-      this.state.builder.title = $(event.currentTarget).val();
-    });
-
-    this.$root.on("input change", "[data-builder-field]", (event) => {
-      this.syncBuilderForm();
-      if ($(event.currentTarget).attr("data-builder-repaint")) {
-        this.paintBuilder();
-      }
+    this.$root.on("input change", "[data-dataset-table-field]", (event) => {
+      const $target = $(event.currentTarget);
+      this.state.datasetTable[$target.attr("data-dataset-table-field")] = $target.val();
     });
 
     $(document).on("keydown.bi-studio", (event) => {
@@ -134,10 +123,10 @@ class BIStudioApp {
     if (section === "dataset") return this.renderDatasetDetail(param);
     if (section === "dashboards") return this.renderDashboards();
     if (section === "dashboard") return this.renderDashboardViewer(param);
-    if (section === "dashboard-builder") return this.renderDashboardBuilder(param);
-    if (section === "ai-analyses") return this.renderAIAnalyses();
-    if (section === "ai-analysis") return this.renderAIAnalysisDetail(param);
-    if (section === "favorites") return this.renderFavorites();
+    if (section === "dashboard-builder" || section === "ai-analyses" || section === "ai-analysis" || section === "favorites") {
+      frappe.show_alert({ message: __("Cette fonctionnalité a été retirée du parcours BI Studio."), indicator: "blue" });
+      return this.navigate("dashboards");
+    }
     if (section === "admin") return this.renderAdminRoute(route[1]);
     return this.renderHome();
   }
@@ -184,18 +173,12 @@ class BIStudioApp {
     const adminDependsOn = "frappe.session.user === 'Administrator' || frappe.user.has_role('System Manager')";
     return [
       { label: "BI Studio", type: "Link", link_type: "URL", url: "/desk/bi_studio", icon: "bar-chart-3", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
-      { label: "Générateur IA", type: "Link", link_type: "URL", url: "/desk/bi_intelligent_pipeline", icon: "sparkles", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
-      { label: "Mes donn\u00e9es", type: "Section Break", child: 0, collapsible: 1, indent: 0, keep_closed: 0, show_arrow: 0 },
+      { label: "Importer", type: "Link", link_type: "URL", url: "/desk/bi_intelligent_pipeline", icon: "upload-cloud", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
+      { label: "Données", type: "Section Break", child: 0, collapsible: 1, indent: 0, keep_closed: 0, show_arrow: 0 },
       { label: "Datasets", type: "Link", link_type: "URL", url: "/desk/bi_studio/datasets", icon: "database", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
-      { label: "Tableaux de bord", type: "Link", link_type: "URL", url: "/desk/bi_studio/dashboards", icon: "layout-dashboard", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
-      { label: "AI Analyses", type: "Link", link_type: "URL", url: "/desk/bi_studio/ai-analyses", icon: "sparkles", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
-      { label: "Favorites", type: "Link", link_type: "URL", url: "/desk/bi_studio/favorites", icon: "star", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
+      { label: "Dashboards IA", type: "Link", link_type: "URL", url: "/desk/bi_studio/dashboards", icon: "layout-dashboard", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
       { label: "Administration", type: "Section Break", display_depends_on: adminDependsOn, child: 0, collapsible: 1, indent: 0, keep_closed: 0, show_arrow: 0 },
-      { label: "Admin Dashboard", type: "Link", link_type: "URL", url: "/desk/bi_studio/admin", icon: "activity", display_depends_on: adminDependsOn, child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
-      { label: "All Datasets", type: "Link", link_type: "URL", url: "/desk/bi_studio/admin/datasets", icon: "database", display_depends_on: adminDependsOn, child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
-      { label: "All Dashboards", type: "Link", link_type: "URL", url: "/desk/bi_studio/admin/dashboards", icon: "layout-dashboard", display_depends_on: adminDependsOn, child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
-      { label: "All AI Analyses", type: "Link", link_type: "URL", url: "/desk/bi_studio/admin/ai-analyses", icon: "sparkles", display_depends_on: adminDependsOn, child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
-      { label: "Import Jobs", type: "Link", link_type: "URL", url: "/desk/bi_studio/admin/import-jobs", icon: "upload-cloud", display_depends_on: adminDependsOn, child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
+      { label: "Importations", type: "Link", link_type: "URL", url: "/desk/bi_studio/admin/imports", icon: "list-filter", display_depends_on: adminDependsOn, child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
     ];
   }
 
@@ -215,14 +198,10 @@ class BIStudioApp {
       return;
     }
 
-    const aiItem = items.find((item) => item.url === "/desk/bi_intelligent_pipeline");
-    const hasAiItem = current.items.some((item) => item.url === "/desk/bi_intelligent_pipeline");
-    if (aiItem && !hasAiItem) {
-      current.items.splice(1, 0, aiItem);
-    }
-    // Drop the deprecated standalone import wizard if it's still cached in boot
-    const legacyIndex = current.items.findIndex((item) => item.url === "/desk/bi_studio/import");
-    if (legacyIndex >= 0) current.items.splice(legacyIndex, 1);
+    current.items = items;
+    current.header_icon = "bar-chart-3";
+    current.module = "Desk";
+    current.app = "bi_studio";
   }
 
   icon(name, size = "sm") {
@@ -356,7 +335,7 @@ class BIStudioApp {
     const html = {
       datasets: () => this.renderDatasetsTable(rows),
       dashboards: () => this.renderDashboardTable(rows),
-      favorites: () => this.renderFavoritesTable(rows),
+      imports: () => this.renderAdminImportsTable(rows),
     }[list];
     if (html) {
       this.$content.find(`[data-list-results="${list}"]`).html(html());
@@ -395,7 +374,7 @@ class BIStudioApp {
     const values = {
       datasets: [row.dataset_name, row.status, row.owner, row.row_count, row.column_count],
       dashboards: [row.dashboard_name, row.dataset_name, row.dataset, row.dashboard_type, row.owner, row.widget_count],
-      favorites: [row.reference_doctype, row.label, row.reference_name, row.reference_owner, row.size_label],
+      imports: [row.name, row.dataset_title, row.dataset_name, row.original_filename, row.owner_user, row.status, row.created_dashboard, row.error_message],
     }[list] || Object.values(row || {});
     return values.map((value) => String(value || "").toLowerCase()).join(" ");
   }
@@ -403,13 +382,15 @@ class BIStudioApp {
   getListDate(list, row) {
     if (list === "datasets") return row.imported_at || row.modified;
     if (list === "dashboards") return row.modified || row.created_at;
-    return row.favorited_at;
+    if (list === "imports") return row.creation || row.modified;
+    return row.modified || row.creation;
   }
 
   getListSize(list, row) {
     if (list === "datasets") return Number(row.row_count || 0);
     if (list === "dashboards") return Number(row.widget_count || 0);
-    return Number(row.size_value || 0);
+    if (list === "imports") return Number(row.row_count_cleaned || row.row_count_raw || row.row_count || 0);
+    return 0;
   }
 
   isInsidePeriod(value, period) {
@@ -456,24 +437,22 @@ class BIStudioApp {
     Promise.all([
       this.call("bi_studio.api.dataset.get_datasets"),
       this.call("bi_studio.api.dashboard.get_dashboards"),
-      this.call("bi_studio.api.ai.get_ai_analyses"),
-    ]).then(([datasets, dashboards, analyses]) => {
+    ]).then(([datasets, dashboards]) => {
       this.$content.html(`
-        ${this.header("BI Studio", "Importez un fichier Excel, laissez l'IA générer un tableau de bord prêt à l'emploi.", `
-          <button class="btn btn-primary" data-action="open-ai-pipeline">${this.icon("sparkles")} ${__("Générer avec IA")}</button>
+        ${this.header("BI Studio", "Importez un fichier Excel ou CSV, lancez l'ETL, puis consultez le dashboard IA généré.", `
+          <button class="btn btn-primary" data-action="open-ai-pipeline">${this.icon("upload-cloud")} ${__("Importer un dataset")}</button>
           <button class="btn btn-default" data-action="refresh">${this.icon("refresh-cw")} ${__("Actualiser")}</button>
         `)}
         ${this.heroAiCard()}
         <div class="bi-kpi-grid">
           ${this.statCard(datasets.length, "Datasets", "database")}
-          ${this.statCard(dashboards.length, "Tableaux de bord", "layout-dashboard")}
-          ${this.statCard(analyses.length, "Analyses IA", "sparkles")}
           ${this.statCard(datasets.filter((d) => d.status === "Ready").length, "Datasets prêts", "check-circle")}
-          ${this.statCard(dashboards.filter((d) => d.is_system_suggested).length, "Dashboards suggérés", "star")}
+          ${this.statCard(dashboards.length, "Dashboards IA", "layout-dashboard")}
+          ${this.statCard(datasets.filter((d) => d.status === "Failed").length, "Imports en erreur", "alert-triangle")}
         </div>
         <div class="bi-grid">
           ${this.summaryListCard("Derniers datasets", datasets, "dataset", "dataset_name")}
-          ${this.summaryListCard("Derniers tableaux de bord", dashboards, "dashboard", "dashboard_name")}
+          ${this.summaryListCard("Dashboards IA récents", dashboards, "dashboard", "dashboard_name")}
         </div>
       `);
     });
@@ -507,15 +486,14 @@ class BIStudioApp {
     return `
       <div class="bi-hero-ai">
         <div class="bi-hero-ai-content">
-          <div class="bi-hero-ai-eyebrow">${this.icon("sparkles")} ${__("Pipeline IA")}</div>
-          <h2 class="bi-hero-ai-title">${__("De votre Excel au tableau de bord, en un clic.")}</h2>
-          <p class="bi-hero-ai-text">${__("Importez un fichier, l'IA profile vos données, calcule les KPIs et compose votre tableau de bord.")}</p>
+          <div class="bi-hero-ai-eyebrow">${this.icon("sparkles")} ${__("Pipeline BI intelligent")}</div>
+          <h2 class="bi-hero-ai-title">${__("De vos données au dashboard IA professionnel.")}</h2>
+          <p class="bi-hero-ai-text">${__("Importez Excel ou CSV, BI Studio nettoie les données, calcule les KPIs et publie un dashboard structuré.")}</p>
           <div class="bi-hero-ai-actions">
-            <button class="btn btn-primary" data-action="open-ai-pipeline">${this.icon("upload-cloud")} ${__("Lancer le pipeline IA")}</button>
-            <button class="btn btn-default" data-route="dashboards">${this.icon("layout-dashboard")} ${__("Voir les tableaux existants")}</button>
+            <button class="btn btn-primary" data-action="open-ai-pipeline">${this.icon("upload-cloud")} ${__("Lancer une importation")}</button>
+            <button class="btn btn-default" data-route="dashboards">${this.icon("layout-dashboard")} ${__("Voir les dashboards IA")}</button>
           </div>
         </div>
-        <div class="bi-hero-ai-orb" aria-hidden="true"></div>
       </div>
     `;
   }
@@ -550,7 +528,7 @@ class BIStudioApp {
   }
 
   renderDatasetsTable(rows) {
-    if (!rows.length) return `<div class="bi-empty">Aucun dataset. Importez un fichier Excel pour commencer.</div>`;
+    if (!rows.length) return `<div class="bi-empty">Aucun dataset. Importez un fichier Excel ou CSV pour commencer.</div>`;
     return `
       <div class="bi-table-wrap">
         <table class="bi-table">
@@ -568,7 +546,7 @@ class BIStudioApp {
           <tbody>
             ${rows.map((row) => `
               <tr>
-                <td>${this.favoriteButton("BI Dataset", row.name, row.is_favorite)} ${this.escape(row.dataset_name)}</td>
+                <td>${this.escape(row.dataset_name)}</td>
                 <td>${this.badge(row.status)}</td>
                 <td>${this.escape(row.owner || "")}</td>
                 <td class="is-number">${this.formatNumber(row.row_count)}</td>
@@ -578,7 +556,6 @@ class BIStudioApp {
                   <button class="btn btn-xs btn-default" data-route="dataset/${row.name}">${__("Consulter")}</button>
                   <button class="btn btn-xs btn-default" data-action="rename-dataset" data-name="${row.name}">${__("Renommer")}</button>
                   <button class="btn btn-xs btn-default" data-action="export-dataset" data-name="${row.name}">${__("Exporter")}</button>
-                  <button class="btn btn-xs btn-default" data-route="dashboard-builder/new/${row.name}">${__("+ Dashboard")}</button>
                   <button class="btn btn-xs btn-danger" data-action="delete-dataset" data-name="${row.name}">${__("Supprimer")}</button>
                 </td>
               </tr>
@@ -592,20 +569,26 @@ class BIStudioApp {
   renderDatasetDetail(datasetName) {
     if (!datasetName) return this.navigate("datasets");
     this.skeleton("Dataset");
-    this.call("bi_studio.api.dataset.get_dataset_detail", { dataset_name: datasetName }).then((data) => {
+    const table = this.state.datasetTable;
+    this.call("bi_studio.api.dataset.get_dataset_detail", {
+      dataset_name: datasetName,
+      start: table.start || 0,
+      page_length: table.pageLength || 50,
+      search: table.search || "",
+      order_by: table.orderBy || "",
+      order_dir: table.orderDir || "asc",
+    }).then((data) => {
       const dataset = data.dataset;
       this.$content.html(`
         ${this.header(dataset.dataset_name, `${dataset.row_count || 0} lignes, ${dataset.column_count || 0} colonnes`, `
-          ${this.favoriteButton("BI Dataset", dataset.name, data.is_favorite)}
           <button class="btn btn-default" data-action="rename-dataset" data-name="${dataset.name}">${__("Renommer")}</button>
           <button class="btn btn-default" data-action="refresh">${this.icon("refresh-cw")} ${__("Refresh")}</button>
           <button class="btn btn-default" data-action="export-dataset" data-name="${dataset.name}">${__("Exporter .xlsx")}</button>
-          <button class="btn btn-primary" data-route="dashboard-builder/new/${dataset.name}">${__("Créer dashboard")}</button>
           ${dataset.suggested_dashboard ? `<button class="btn btn-default" data-route="dashboard/${dataset.suggested_dashboard}">${__("Voir dashboard suggéré")}</button>` : ""}
           <button class="btn btn-danger" data-action="delete-dataset" data-name="${dataset.name}">${__("Supprimer")}</button>
         `)}
         <div class="bi-tabs">
-          ${["overview", "clean", "kpis", "charts", "suggested"].map((tab) => `<button class="bi-tab ${this.state.activeTab === tab ? "is-active" : ""}" data-action="dataset-tab" data-name="${tab}">${this.tabLabel(tab)}</button>`).join("")}
+          ${["overview", "clean", "suggested"].map((tab) => `<button class="bi-tab ${this.state.activeTab === tab ? "is-active" : ""}" data-action="dataset-tab" data-name="${tab}">${this.tabLabel(tab)}</button>`).join("")}
         </div>
         <div class="bi-dataset-tab">${this.datasetTab(data)}</div>
       `);
@@ -619,14 +602,7 @@ class BIStudioApp {
 
   datasetTab(data) {
     if (this.state.activeTab === "clean" || this.state.activeTab === "overview") {
-      return `<div class="bi-card">${this.renderCleanTable(data.cleaned_data)}</div>`;
-    }
-    if (this.state.activeTab === "kpis") {
-      return `<div class="bi-kpi-grid">${data.kpis.map((kpi) => this.kpiCard(kpi.value, kpi.label)).join("") || `<div class="bi-empty">Aucun KPI automatique.</div>`}</div>`;
-    }
-    if (this.state.activeTab === "charts") {
-      setTimeout(() => data.charts.forEach((chart) => this.drawChart(chart.name, chart.chart_type, chart.data)), 50);
-      return `<div class="bi-chart-grid">${data.charts.map((chart) => this.chartShell(chart.name, chart.title)).join("") || `<div class="bi-empty">Aucun graphique automatique.</div>`}</div>`;
+      return `<div class="bi-card">${this.renderCleanTable(data.cleaned_data, { interactive: true })}</div>`;
     }
     if (this.state.activeTab === "suggested") {
       return data.suggested_dashboard
@@ -636,25 +612,63 @@ class BIStudioApp {
     return "";
   }
 
-  renderCleanTable(data) {
+  renderCleanTable(data, options = {}) {
     const columns = data.columns || [];
     const rows = data.rows || [];
-    if (!rows.length) return `<div class="bi-empty">Aucune donnée à afficher.</div>`;
+    const table = this.state.datasetTable || {};
+    const start = Number(table.start || 0);
+    const pageLength = Number(table.pageLength || 50);
+    const total = Number(data.total || rows.length || 0);
+    const canPrev = start > 0;
+    const canNext = start + pageLength < total;
     return `
       <div class="bi-card-header">
         <div>
           <h3 class="bi-card-title">${__("Données nettoyées")}</h3>
-          <div class="bi-muted">${this.formatNumber(data.total)} lignes au total</div>
+          <div class="bi-muted">${this.formatNumber(total)} lignes au total</div>
         </div>
       </div>
-      <div class="bi-table-wrap">
+      ${options.interactive ? `
+        <div class="bi-data-controls">
+          <input class="bi-input" data-dataset-table-field="search" value="${this.escapeAttr(table.search || "")}" placeholder="${__("Rechercher dans les données")}">
+          <select class="bi-select" data-dataset-table-field="orderBy">
+            <option value="">${__("Trier par")}</option>
+            ${columns.map((column) => {
+              const name = typeof column === "string" ? column : column.column_name;
+              const label = typeof column === "string" ? column : column.column_label;
+              return `<option value="${this.escapeAttr(name)}" ${table.orderBy === name ? "selected" : ""}>${this.escape(label || name)}</option>`;
+            }).join("")}
+          </select>
+          <select class="bi-select" data-dataset-table-field="orderDir">
+            ${this.option("asc", __("Ascendant"), table.orderDir || "asc")}
+            ${this.option("desc", __("Descendant"), table.orderDir || "asc")}
+          </select>
+          <button class="btn btn-default" data-action="dataset-table-apply">${__("Appliquer")}</button>
+        </div>
+      ` : ""}
+      ${rows.length ? `<div class="bi-table-wrap">
         <table class="bi-table">
-          <thead><tr>${columns.map((column) => `<th class="${column.is_numeric ? "is-number" : ""}">${this.escape(column.column_label)}</th>`).join("")}</tr></thead>
+          <thead><tr>${columns.map((column) => {
+            const label = typeof column === "string" ? column : column.column_label;
+            const numeric = typeof column === "string" ? false : column.is_numeric;
+            return `<th class="${numeric ? "is-number" : ""}">${this.escape(label || "")}</th>`;
+          }).join("")}</tr></thead>
           <tbody>
-            ${rows.map((row) => `<tr>${columns.map((column) => `<td class="${column.is_numeric ? "is-number" : ""}">${this.escape(row[column.column_name])}</td>`).join("")}</tr>`).join("")}
+            ${rows.map((row) => `<tr>${columns.map((column) => {
+              const name = typeof column === "string" ? column : column.column_name;
+              const numeric = typeof column === "string" ? typeof row[name] === "number" : column.is_numeric;
+              return `<td class="${numeric ? "is-number" : ""}">${this.escape(row[name])}</td>`;
+            }).join("")}</tr>`).join("")}
           </tbody>
         </table>
-      </div>
+      </div>` : `<div class="bi-empty">Aucune donnée à afficher.</div>`}
+      ${options.interactive ? `
+        <div class="bi-pagination">
+          <button class="btn btn-default btn-sm" data-action="dataset-page-prev" ${canPrev ? "" : "disabled"}>${__("Précédent")}</button>
+          <span>${this.formatNumber(total ? start + 1 : 0)}-${this.formatNumber(Math.min(start + rows.length, total))} / ${this.formatNumber(total)}</span>
+          <button class="btn btn-default btn-sm" data-action="dataset-page-next" ${canNext ? "" : "disabled"}>${__("Suivant")}</button>
+        </div>
+      ` : ""}
     `;
   }
 
@@ -663,8 +677,7 @@ class BIStudioApp {
     this.call("bi_studio.api.dashboard.get_dashboards").then((rows) => {
       this.state.dashboards = rows;
       this.$content.html(`
-        ${this.header("Tableaux de bord", "Dashboards suggérés et dashboards créés par l'utilisateur.", `
-          <button class="btn btn-primary" data-route="dashboard-builder/new">${this.icon("plus")} ${__("Nouveau dashboard")}</button>
+        ${this.header("Dashboards IA", "Tableaux de bord générés automatiquement à partir des datasets nettoyés.", `
           <button class="btn btn-default" data-action="refresh">${this.icon("refresh-cw")} ${__("Refresh")}</button>
         `)}
         <div class="bi-card">
@@ -676,7 +689,7 @@ class BIStudioApp {
   }
 
   renderDashboardTable(rows) {
-    if (!rows.length) return `<div class="bi-empty">Aucun tableau de bord.</div>`;
+    if (!rows.length) return `<div class="bi-empty">Aucun dashboard IA généré.</div>`;
     return `
       <div class="bi-table-wrap">
         <table class="bi-table">
@@ -684,7 +697,7 @@ class BIStudioApp {
           <tbody>
             ${rows.map((row) => `
               <tr>
-                <td>${this.favoriteButton("BI Dashboard", row.name, row.is_favorite)} ${this.escape(row.dashboard_name)}</td>
+                <td>${this.escape(row.dashboard_name)}</td>
                 <td>${this.escape(row.dataset_name || row.dataset)}</td>
                 <td>${this.escape(row.dashboard_type)}</td>
                 <td class="is-number">${this.formatNumber(row.widget_count || 0)}</td>
@@ -692,8 +705,7 @@ class BIStudioApp {
                 <td>${this.escape(row.owner)}</td>
                 <td class="text-right">
                   <button class="btn btn-xs btn-default" data-route="dashboard/${row.name}">${__("Consulter")}</button>
-                  <button class="btn btn-xs btn-default" data-route="dashboard-builder/${row.name}">${__("Modifier")}</button>
-                  <button class="btn btn-xs btn-default" data-action="rename-dashboard" data-name="${row.name}">${__("Renommer")}</button>
+                  <button class="btn btn-xs btn-default" data-action="export-dashboard" data-name="${row.name}">${__("Exporter")}</button>
                   <button class="btn btn-xs btn-danger" data-action="delete-dashboard" data-name="${row.name}">${__("Supprimer")}</button>
                 </td>
               </tr>
@@ -740,7 +752,6 @@ class BIStudioApp {
       const actions = [
         data.ai_spec ? { key: "show-json", label: "Voir JSON" } : null,
         { key: "refresh", label: "Refresh" },
-        { key: "edit", label: "Modifier" },
         { key: "export", label: "Exporter PNG" },
         { key: "delete", label: "Supprimer" },
       ].filter(Boolean);
@@ -754,7 +765,6 @@ class BIStudioApp {
             onAction: (key) => {
               if (key === "show-json") return this.showAiJson(data.ai_spec);
               if (key === "refresh") return this.renderDashboardViewer(data.name);
-              if (key === "edit") return this.navigate(`dashboard-builder/${data.name}`);
               if (key === "export") return this.exportDashboard(data.name);
               if (key === "delete") {
                 return this.confirmDelete("ce dashboard", "bi_studio.api.dashboard.delete_dashboard", { dashboard_name: data.name });
@@ -781,15 +791,12 @@ class BIStudioApp {
       const tables = data.widgets.filter((widget) => widget.widget_type === "Table");
       this.$content.html(`
         ${this.header(dashboard.dashboard_name, data.dataset.dataset_name, `
-          ${this.favoriteButton("BI Dashboard", dashboard.name, data.is_favorite)}
           <button class="btn btn-default" data-action="refresh">${this.icon("refresh-cw")} ${__("Refresh")}</button>
-          <button class="btn btn-default" data-route="dashboard-builder/${dashboard.name}">${__("Modifier")}</button>
           <button class="btn btn-default" data-action="export-dashboard" data-name="${dashboard.name}">${__("Exporter PNG")}</button>
           <button class="btn btn-danger" data-action="delete-dashboard" data-name="${dashboard.name}">${__("Supprimer")}</button>
         `)}
         <section class="bi-dashboard-export-area">
           ${kpis.length ? `<div class="bi-kpi-grid">${kpis.map((kpi) => this.kpiCard(kpi.value, kpi.title)).join("")}</div>` : ""}
-          ${this.renderAICard(dashboard, data.latest_analysis)}
           <div class="bi-chart-grid">${charts.map((chart) => this.chartShell(chart.id, chart.title, chart)).join("") || `<div class="bi-empty">Aucun graphique sélectionné.</div>`}</div>
           ${tables.map((table) => this.renderWidgetTable(table)).join("")}
         </section>
@@ -904,7 +911,7 @@ class BIStudioApp {
   }
 
   chartColors(count, chartType) {
-    const colors = ["#2563eb", "#16a34a", "#f59e0b", "#dc2626", "#7c3aed", "#0891b2", "#475467", "#c026d3"];
+    const colors = ["#0b5fff", "#1b84ff", "#4aa3ff", "#7bbdff", "#a9d4ff", "#d6eaff", "#174ea6", "#0f3f8c"];
     if (!["Pie", "Donut", "Gauge"].includes(chartType)) return "rgba(37, 99, 235, .24)";
     return Array.from({ length: count }, (_, index) => colors[index % colors.length]);
   }
@@ -1369,39 +1376,53 @@ class BIStudioApp {
   }
 
   renderAdminRoute(section) {
-    if (!section) return this.renderAdminDashboard();
-    if (section === "datasets") return this.renderAdminTable("All Datasets", "bi_studio.api.admin.get_all_datasets", "dataset_name", "admin-delete-dataset");
-    if (section === "dashboards") return this.renderAdminTable("All Dashboards", "bi_studio.api.admin.get_all_dashboards", "dashboard_name", "admin-delete-dashboard");
-    if (section === "ai-analyses") return this.renderAdminTable("All AI Analyses", "bi_studio.api.admin.get_all_ai_analyses", "analysis_name", "admin-delete-ai");
-    if (section === "import-jobs") return this.renderAdminTable("Import Jobs", "bi_studio.api.admin.get_recent_imports", "name", null);
-    return this.renderAdminDashboard();
+    return this.renderAdminImports();
   }
 
-  renderAdminDashboard() {
-    this.skeleton("Admin Dashboard");
-    Promise.all([
-      this.call("bi_studio.api.admin.get_admin_dashboard_summary"),
-      this.call("bi_studio.api.admin.get_imports_over_time", { group_by: "day" }),
-    ]).then(([summary, imports]) => {
+  renderAdminImports() {
+    this.skeleton("Importations");
+    this.call("bi_studio.api.admin.get_recent_imports").then((rows) => {
+      this.state.imports = rows;
       this.$content.html(`
-        ${this.header("Admin Dashboard", "Vue globale simple de BI Studio.", `<button class="btn btn-default" data-action="refresh">${this.icon("refresh-cw")} ${__("Refresh")}</button>`)}
-        <div class="bi-kpi-grid">
-          ${this.kpiCard(summary.total_datasets, "Nombre total de datasets")}
-          ${this.kpiCard(summary.total_dashboards, "Nombre total de dashboards")}
-          ${this.kpiCard(summary.total_ai_analyses, "Nombre total d'analyses IA")}
-          ${this.kpiCard(summary.top_ai_user.total_ai_analyses || 0, "Top utilisateur analyses IA")}
-          ${this.kpiCard(summary.imports_over_time_summary.imports_this_month, "Imports ce mois")}
-        </div>
-        <div class="bi-chart-grid">
-          ${this.chartShell("admin-imports", "Importations en fonction du temps")}
-          ${this.chartShell("admin-usage", "Taux d'exploitation des datasets")}
+        ${this.header("Importations", "Vue administrateur de toutes les importations BI Studio.", `<button class="btn btn-default" data-action="refresh">${this.icon("refresh-cw")} ${__("Refresh")}</button>`)}
+        <div class="bi-card">
+          ${this.listToolbar("imports", __("Rechercher une importation"))}
+          <div data-list-results="imports">${this.renderAdminImportsTable(this.filteredRows("imports", rows))}</div>
         </div>
       `);
-      setTimeout(() => {
-        this.drawChart("admin-imports", "Line", { labels: imports.map((row) => row.period), values: imports.map((row) => row.imports) });
-        this.drawChart("admin-usage", "Donut", { labels: ["Datasets exploités", "Datasets non exploités"], values: [summary.dataset_usage_rate.used, summary.dataset_usage_rate.unused] });
-      }, 50);
     });
+  }
+
+  renderAdminImportsTable(rows) {
+    if (!rows.length) return `<div class="bi-empty">Aucune importation.</div>`;
+    return `
+      <div class="bi-table-wrap"><table class="bi-table">
+        <thead>
+          <tr>
+            <th>${__("Import")}</th>
+            <th>${__("Fichier")}</th>
+            <th>${__("Utilisateur")}</th>
+            <th>${__("Statut")}</th>
+            <th class="is-number">${__("Lignes")}</th>
+            <th class="is-number">${__("Colonnes")}</th>
+            <th>${__("Dashboard")}</th>
+            <th>${__("Date")}</th>
+          </tr>
+        </thead>
+        <tbody>${rows.map((row) => `
+          <tr>
+            <td>${this.escape(row.dataset_title || row.dataset_name || row.name)}</td>
+            <td>${this.escape(row.original_filename || row.import_file || "")}</td>
+            <td>${this.escape(row.owner_user || row.owner || "")}</td>
+            <td>${this.badge(row.status)}</td>
+            <td class="is-number">${this.formatNumber(row.row_count_cleaned || row.row_count_raw || row.row_count || 0)}</td>
+            <td class="is-number">${this.formatNumber(row.column_count_cleaned || row.column_count_raw || row.column_count || 0)}</td>
+            <td>${row.created_dashboard ? `<button class="btn btn-xs btn-default" data-route="dashboard/${row.created_dashboard}">${__("Ouvrir")}</button>` : ""}</td>
+            <td>${this.formatDate(row.creation || row.modified)}</td>
+          </tr>
+        `).join("")}</tbody>
+      </table></div>
+    `;
   }
 
   renderAdminTable(title, method, labelField, deleteAction) {
@@ -1428,31 +1449,29 @@ class BIStudioApp {
     if (action === "search") return this.openSearch();
     if (action === "refresh") return this.show();
     if (action === "open-ai-pipeline") return frappe.set_route("bi_intelligent_pipeline");
-    if (action === "favorite") return this.toggleFavorite(type, name);
     if (action === "rename-dataset") return this.renameItem("Dataset", name, "bi_studio.api.dataset.rename_dataset", "new_name", "dataset_name");
-    if (action === "rename-dashboard") return this.renameItem("Dashboard", name, "bi_studio.api.dashboard.rename_dashboard", "new_name", "dashboard_name");
-    if (action === "rename-ai") return this.renameItem("Analyse IA", name, "bi_studio.api.ai.rename_ai_analysis", "new_name", "analysis_name");
     if (action === "delete-dataset") return this.confirmDelete("ce dataset", "bi_studio.api.dataset.delete_dataset", { dataset_name: name });
     if (action === "delete-dashboard") return this.confirmDelete("ce dashboard", "bi_studio.api.dashboard.delete_dashboard", { dashboard_name: name });
-    if (action === "delete-ai") return this.confirmDelete("cette analyse IA", "bi_studio.api.ai.delete_ai_analysis", { analysis_name: name });
-    if (action === "admin-delete-dataset") return this.confirmDelete("ce dataset", "bi_studio.api.admin.admin_delete_dataset", { dataset_name: name });
-    if (action === "admin-delete-dashboard") return this.confirmDelete("ce dashboard", "bi_studio.api.admin.admin_delete_dashboard", { dashboard_name: name });
-    if (action === "admin-delete-ai") return this.confirmDelete("cette analyse IA", "bi_studio.api.admin.admin_delete_ai_analysis", { analysis_name: name });
     if (action === "export-dataset") return this.exportDataset(name);
     if (action === "export-dashboard") return this.exportDashboard(name);
     if (action === "export-chart") return this.exportChart(name);
+    if (action === "dataset-table-apply") {
+      this.syncDatasetTableControls();
+      this.state.datasetTable.start = 0;
+      return this.renderDatasetDetail(this.currentDatasetDetail.dataset.name);
+    }
+    if (action === "dataset-page-prev") {
+      this.state.datasetTable.start = Math.max(0, Number(this.state.datasetTable.start || 0) - Number(this.state.datasetTable.pageLength || 50));
+      return this.renderDatasetDetail(this.currentDatasetDetail.dataset.name);
+    }
+    if (action === "dataset-page-next") {
+      this.state.datasetTable.start = Number(this.state.datasetTable.start || 0) + Number(this.state.datasetTable.pageLength || 50);
+      return this.renderDatasetDetail(this.currentDatasetDetail.dataset.name);
+    }
     if (action === "dataset-tab") {
       this.state.activeTab = name;
       return this.renderDatasetDetail(this.currentDatasetDetail.dataset.name);
     }
-    if (action === "builder-add") return this.builderAddWidget($target.attr("data-widget-type"), $target.attr("data-chart-type"));
-    if (action === "builder-select") {
-      this.state.selectedWidget = Number(name);
-      return this.paintBuilder();
-    }
-    if (action === "builder-delete") return this.builderDeleteWidget();
-    if (action === "builder-save") return this.builderSave();
-    if (action === "builder-preview") return this.builderPreview();
   }
 
   renameItem(label, name, method, argName) {
@@ -1532,7 +1551,7 @@ class BIStudioApp {
   }
 
   favoriteButton(referenceDoctype, referenceName, active) {
-    return `<button class="btn btn-xs btn-default ${active ? "bi-favorite" : ""}" data-action="favorite" data-type="${referenceDoctype}" data-name="${referenceName}" title="${__("Favoris")}">${this.icon("star")}</button>`;
+    return "";
   }
 
   builderAddWidget(widgetType = "Chart", chartType = "Bar") {
@@ -1622,6 +1641,15 @@ class BIStudioApp {
       });
       widget.top_n = Number(widget.top_n || 10);
     }
+  }
+
+  syncDatasetTableControls() {
+    this.$content.find("[data-dataset-table-field]").each((_, input) => {
+      const $input = $(input);
+      const field = $input.attr("data-dataset-table-field");
+      this.state.datasetTable[field] = $input.val();
+    });
+    this.state.datasetTable.pageLength = Number(this.state.datasetTable.pageLength || 50);
   }
 
   openSearch() {

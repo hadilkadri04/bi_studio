@@ -51,8 +51,8 @@ def get_imports_over_time_summary():
     today = getdate(nowdate())
     week_start = add_days(today, -6)
     month_start = today.replace(day=1)
-    rows = frappe.get_all("BI Import Job", fields=["started_at", "creation"])
-    dates = [getdate(row.started_at or row.creation) for row in rows]
+    rows = frappe.get_all("BI Dataset Import", fields=["creation"])
+    dates = [getdate(row.creation) for row in rows]
     counter = Counter(dates)
     peak = counter.most_common(1)[0][0].isoformat() if counter else None
     return {
@@ -69,14 +69,14 @@ def get_imports_over_time(group_by="day", date_from=None, date_to=None):
     date_from = getdate(date_from) if date_from else add_days(getdate(nowdate()), -30)
     date_to = getdate(date_to) if date_to else getdate(nowdate())
     rows = frappe.get_all(
-        "BI Import Job",
-        filters={"started_at": ["between", [date_from, date_to]]},
-        fields=["started_at", "status"],
-        order_by="started_at asc",
+        "BI Dataset Import",
+        filters={"creation": ["between", [date_from, date_to]]},
+        fields=["creation", "status"],
+        order_by="creation asc",
     )
     buckets = defaultdict(int)
     for row in rows:
-        date = getdate(row.started_at)
+        date = getdate(row.creation)
         if group_by == "month":
             key = date.strftime("%Y-%m")
         elif group_by == "week":
@@ -121,9 +121,32 @@ def get_all_ai_analyses():
 def get_recent_imports(limit=50):
     ensure_admin()
     return frappe.get_all(
-        "BI Import Job",
-        fields=["name", "dataset", "source_file", "imported_by", "status", "started_at", "finished_at", "row_count", "column_count", "error_message"],
-        order_by="creation desc",
+        "BI Dataset Import",
+        fields=[
+            "name",
+            "dataset_name",
+            "dataset_title",
+            "original_filename",
+            "import_file",
+            "owner",
+            "owner_user",
+            "selected_sheet",
+            "header_row",
+            "status",
+            "row_count",
+            "row_count_raw",
+            "row_count_cleaned",
+            "column_count",
+            "column_count_raw",
+            "column_count_cleaned",
+            "clean_dataset",
+            "created_dashboard",
+            "ai_dashboard_spec",
+            "error_message",
+            "creation",
+            "modified",
+        ],
+        order_by="modified desc",
         limit=int(limit),
     )
 

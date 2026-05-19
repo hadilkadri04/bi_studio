@@ -45,12 +45,12 @@ class ColumnProfile:
 
 
 def validate_extension(file_name):
-    """Vérifie que l'extension du fichier fait partie des formats autorisés (xlsx, xls).
+    """Vérifie que l'extension du fichier fait partie des formats autorisés.
     Lève une exception Frappe si l'extension est invalide.
     """
     extension = os.path.splitext(file_name or "")[1].lower()
     if extension not in ALLOWED_IMPORT_EXTENSIONS:
-        frappe.throw(_("Seuls les fichiers Excel .xlsx et .xls sont autorisés."))
+        frappe.throw(_("Seuls les fichiers .xlsx, .xls et .csv sont autorisés."))
     return extension
 
 

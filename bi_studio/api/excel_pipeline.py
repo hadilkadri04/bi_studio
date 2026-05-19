@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import traceback
 from datetime import datetime
 from types import SimpleNamespace
@@ -102,14 +103,48 @@ def _detect_header_row(df_no_header: pd.DataFrame, max_scan: int = 25) -> int:
     return best_row
 
 
+def _file_extension(path_or_url: str | None) -> str:
+    clean = str(path_or_url or "").split("?", 1)[0]
+    return os.path.splitext(clean)[1].lower()
+
+
+def _read_csv(path: str, header: int | None = "infer", nrows: int | None = None) -> pd.DataFrame:
+    """Read CSV with separator detection and UTF-8 fallback."""
+    try:
+        return pd.read_csv(path, sep=None, engine="python", header=header, nrows=nrows)
+    except UnicodeDecodeError:
+        return pd.read_csv(path, sep=None, engine="python", header=header, nrows=nrows, encoding="latin1")
+
+
 def extract_excel(import_doc: Any) -> pd.DataFrame:
-    """Read the Excel file, detect sheet + header row, return cleaned-of-empty df.
+    """Read the Excel/CSV file, detect sheet + header row, return cleaned-of-empty df.
 
     Updates the import_doc with:
         selected_sheet, header_row, row_count_raw, column_count_raw,
         raw_preview_json, detected_sheets_json
     """
     _, file_path = resolve_file(file_url=import_doc.import_file)
+
+    extension = _file_extension(file_path) or _file_extension(import_doc.import_file)
+    if extension == ".csv":
+        raw = _read_csv(file_path, header=None, nrows=None)
+        if import_doc.header_row and int(import_doc.header_row) > 0:
+            header_row = int(import_doc.header_row) - 1
+        else:
+            header_row = _detect_header_row(raw)
+        df = _read_csv(file_path, header=header_row)
+        df = df.dropna(how="all").reset_index(drop=True)
+        df = df.dropna(axis=1, how="all")
+
+        import_doc.selected_sheet = ""
+        import_doc.header_row = header_row + 1
+        import_doc.row_count_raw = int(len(df.index))
+        import_doc.column_count_raw = int(len(df.columns))
+        import_doc.raw_preview_json = json.dumps(
+            dataframe_preview(df, limit=50), default=str, ensure_ascii=False
+        )
+        import_doc.detected_sheets_json = json.dumps([], ensure_ascii=False)
+        return df
 
     excel = pd.ExcelFile(file_path)
     detected_sheets = excel.sheet_names
