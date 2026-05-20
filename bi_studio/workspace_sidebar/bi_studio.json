@@ -13,10 +13,10 @@
    "indent": 0,
    "keep_closed": 0,
    "label": "BI Studio",
-   "link_type": "URL",
+   "link_to": "bi_studio",
+   "link_type": "Page",
    "show_arrow": 0,
-   "type": "Link",
-   "url": "/desk/bi_studio"
+   "type": "Link"
   },
   {
    "child": 0,
@@ -25,10 +25,10 @@
    "indent": 0,
    "keep_closed": 0,
    "label": "Importer",
-   "link_type": "URL",
+   "link_to": "bi_intelligent_pipeline",
+   "link_type": "Page",
    "show_arrow": 0,
-   "type": "Link",
-   "url": "/desk/bi_intelligent_pipeline"
+   "type": "Link"
   },
   {
    "child": 0,
@@ -47,10 +47,10 @@
    "indent": 0,
    "keep_closed": 0,
    "label": "Datasets",
-   "link_type": "URL",
+   "link_to": "bi_studio/datasets",
+   "link_type": "Page",
    "show_arrow": 0,
-   "type": "Link",
-   "url": "/desk/bi_studio/datasets"
+   "type": "Link"
   },
   {
    "child": 0,
@@ -59,10 +59,10 @@
    "indent": 0,
    "keep_closed": 0,
    "label": "Dashboards IA",
-   "link_type": "URL",
+   "link_to": "bi_studio/dashboards",
+   "link_type": "Page",
    "show_arrow": 0,
-   "type": "Link",
-   "url": "/desk/bi_studio/dashboards"
+   "type": "Link"
   },
   {
    "child": 0,
@@ -83,10 +83,10 @@
    "indent": 0,
    "keep_closed": 0,
    "label": "Importations",
-   "link_type": "URL",
+   "link_to": "bi_studio/admin/imports",
+   "link_type": "Page",
    "show_arrow": 0,
-   "type": "Link",
-   "url": "/desk/bi_studio/admin/imports"
+   "type": "Link"
   }
  ],
  "modified": "2026-05-06 15:54:57.109624",

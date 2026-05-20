@@ -1,7 +1,7 @@
 (function (root) {
   const VUE_URL = "https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js";
   const ECHARTS_URL = "https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js";
-  const STYLE_URL = "/assets/bi_studio/css/dashboard_v1_renderer.css";
+  const STYLE_URL = "/assets/bi_studio/css/dashboard_v1_renderer.css?v=final-dashboard-20260520-4";
   const utils = root.BIStudioDashboardV1Utils;
 
   if (!utils) {
@@ -178,9 +178,9 @@
         },
       },
       template: `
-        <section class="bi-v1-filter-bar">
-          <div class="bi-v1-filter-list">
-            <label v-for="filter in filters" :key="filter.id" class="bi-v1-filter-control">
+        <section class="bi-v1-filter-bar dashboard-filter-bar">
+          <div class="bi-v1-filter-list dashboard-filter-fields">
+            <label v-for="filter in filters" :key="filter.id" class="bi-v1-filter-control dashboard-filter-field">
               <span>{{ filter.label || filter.field }}</span>
 
               <select
@@ -225,7 +225,9 @@
               >
             </label>
           </div>
-          <button class="btn btn-default" type="button" :disabled="loading" @click="reset">Réinitialiser</button>
+          <div class="dashboard-filter-actions">
+            <button class="btn btn-default" type="button" :disabled="loading" @click="reset">Réinitialiser</button>
+          </div>
         </section>
       `,
     };
@@ -245,13 +247,13 @@
         },
       },
       template: `
-        <section class="bi-v1-widget-card bi-v1-kpi-card">
+        <section class="bi-v1-widget-card bi-v1-kpi-card final-widget-card kpi">
           <div class="bi-v1-widget-heading">
-            <h2>{{ widget.title }}</h2>
-            <p v-if="widget.description">{{ widget.description }}</p>
+            <h2 class="final-widget-title">{{ widget.title }}</h2>
+            <p v-if="widget.description" class="final-widget-subtitle">{{ widget.description }}</p>
           </div>
           <div v-if="data.error" class="bi-v1-inline-error">{{ data.error }}</div>
-          <div v-else class="bi-v1-kpi-value">{{ value }}</div>
+          <div v-else class="bi-v1-kpi-value final-widget-value">{{ value }}</div>
         </section>
       `,
     };
@@ -340,10 +342,10 @@
           },
         },
       template: `
-        <section class="bi-v1-widget-card bi-v1-chart-card">
+        <section class="bi-v1-widget-card bi-v1-chart-card final-widget-card chart">
           <div class="bi-v1-widget-heading">
-            <h2>{{ widget.title }}</h2>
-            <p v-if="widget.description">{{ widget.description }}</p>
+            <h2 class="final-widget-title">{{ widget.title }}</h2>
+            <p v-if="widget.description" class="final-widget-subtitle">{{ widget.description }}</p>
           </div>
           <ErrorPanel v-if="data.error" title="Données indisponibles" :message="data.error" />
           <EmptyState v-else-if="isEmpty" title="Aucune donnée" message="Ce graphique ne contient aucun point à afficher." />
@@ -387,11 +389,11 @@
         },
       },
       template: `
-        <section class="bi-v1-widget-card bi-v1-table-card">
+        <section class="bi-v1-widget-card bi-v1-table-card final-widget-card table">
           <div class="bi-v1-table-header">
             <div class="bi-v1-widget-heading">
-              <h2>{{ widget.title }}</h2>
-              <p v-if="widget.description">{{ widget.description }}</p>
+              <h2 class="final-widget-title">{{ widget.title }}</h2>
+              <p v-if="widget.description" class="final-widget-subtitle">{{ widget.description }}</p>
             </div>
             <input v-if="rows.length" v-model="search" class="bi-v1-input bi-v1-table-search" type="search" placeholder="Rechercher">
           </div>
@@ -425,7 +427,7 @@
         },
       },
       template: `
-        <section class="bi-v1-widget-card">
+        <section class="bi-v1-widget-card final-widget-card">
           <ErrorPanel title="Widget non supporté" :message="'Type de widget inconnu: ' + type" />
         </section>
       `,
@@ -463,7 +465,7 @@
         },
       },
       template: `
-        <section class="bi-v1-dashboard-grid">
+        <section class="bi-v1-dashboard-grid dashboard-final-grid">
           <component
             v-for="widget in widgets"
             :key="widget.id"
@@ -532,7 +534,7 @@
         },
       },
       template: `
-        <div class="bi-v1-dashboard bi-dashboard-export-area">
+        <div class="bi-v1-dashboard bi-dashboard-export-area final-dashboard-page">
           <DashboardHeader
             :dashboard="dashboard"
             :quality-score="qualityScore"

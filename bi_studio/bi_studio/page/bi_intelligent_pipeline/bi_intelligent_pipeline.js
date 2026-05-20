@@ -17,13 +17,13 @@ frappe.pages["bi_intelligent_pipeline"].on_page_show = function (wrapper) {
 function getBIStudioSidebarItems() {
   const adminDependsOn = "frappe.session.user === 'Administrator' || frappe.user.has_role('System Manager')";
   return [
-    { label: "BI Studio", type: "Link", link_type: "URL", url: "/desk/bi_studio", icon: "bar-chart-3", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
-    { label: "Importer", type: "Link", link_type: "URL", url: "/desk/bi_intelligent_pipeline", icon: "upload-cloud", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
+    { label: "BI Studio", type: "Link", link_type: "Page", link_to: "bi_studio", icon: "bar-chart-3", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
+    { label: "Importer", type: "Link", link_type: "Page", link_to: "bi_intelligent_pipeline", icon: "upload-cloud", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
     { label: "Données", type: "Section Break", child: 0, collapsible: 1, indent: 0, keep_closed: 0, show_arrow: 0 },
-    { label: "Datasets", type: "Link", link_type: "URL", url: "/desk/bi_studio/datasets", icon: "database", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
-    { label: "Dashboards IA", type: "Link", link_type: "URL", url: "/desk/bi_studio/dashboards", icon: "layout-dashboard", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
+    { label: "Datasets", type: "Link", link_type: "Page", link_to: "bi_studio/datasets", icon: "database", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
+    { label: "Dashboards IA", type: "Link", link_type: "Page", link_to: "bi_studio/dashboards", icon: "layout-dashboard", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
     { label: "Administration", type: "Section Break", display_depends_on: adminDependsOn, child: 0, collapsible: 1, indent: 0, keep_closed: 0, show_arrow: 0 },
-    { label: "Importations", type: "Link", link_type: "URL", url: "/desk/bi_studio/admin/imports", icon: "list-filter", display_depends_on: adminDependsOn, child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
+    { label: "Importations", type: "Link", link_type: "Page", link_to: "bi_studio/admin/imports", icon: "list-filter", display_depends_on: adminDependsOn, child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
   ];
 }
 
@@ -89,6 +89,7 @@ class BIIntelligentPipeline {
     this.dashboardData = null;
     this.dashboardV1Renderer = null;
     this.dashboardV1AssetPromise = null;
+    this.stage = "input";
     $("body").addClass("bi-studio-active");
     this.$root = $('<div class="bi-studio-shell bi-pipeline"></div>').appendTo(
       $(this.wrapper).find(".page-content").empty()
@@ -118,7 +119,7 @@ class BIIntelligentPipeline {
         </ol>
       </div>
 
-      <div class="bi-card bi-pipeline-form">
+      <div class="bi-card bi-pipeline-form" data-pipeline-stage="input">
         <div class="bi-card-header">
           <h3 class="bi-card-title">Lancer le pipeline</h3>
           <span class="bi-pipeline-form-hint">Renseignez les informations puis cliquez sur «&nbsp;Lancer l'ETL&nbsp;».</span>
@@ -145,12 +146,37 @@ class BIIntelligentPipeline {
           <button class="btn btn-primary" id="bi-pipeline-launch">Lancer le nettoyage ETL</button>
         </div>
       </div>
-      <div id="bi-pipeline-status"></div>
-      <div id="bi-pipeline-intent"></div>
-      <div id="bi-pipeline-result"></div>
+      <div id="bi-pipeline-status" data-pipeline-stage="progress"></div>
+      <div id="bi-pipeline-intent" data-pipeline-stage="intent"></div>
+      <div id="bi-pipeline-result" data-pipeline-stage="dashboard"></div>
     `);
 
     this.$root.find("#bi-pipeline-launch").on("click", () => this.launch());
+    this.setStage("input");
+  }
+
+  setStage(stage) {
+    this.stage = stage;
+    this.$root.attr("data-current-stage", stage);
+    this.$root.find("[data-pipeline-stage]").each(function () {
+      const isActive = $(this).attr("data-pipeline-stage") === stage;
+      $(this).toggleClass("is-active", isActive).attr("aria-hidden", isActive ? "false" : "true");
+    });
+  }
+
+  renderProgressPlaceholder(title, message) {
+    this.$root.find("#bi-pipeline-status").html(`
+      <div class="bi-card">
+        <h3>${frappe.utils.escape_html(title)}</h3>
+        <p>${frappe.utils.escape_html(message)}</p>
+        <div class="bi-steps">
+          <div class="bi-step in-progress">
+            <span>${frappe.utils.escape_html(message)}</span>
+            <span class="bi-step-status">En cours</span>
+          </div>
+        </div>
+      </div>
+    `);
   }
 
   async launch() {
@@ -161,6 +187,10 @@ class BIIntelligentPipeline {
       return;
     }
     $btn.prop("disabled", true).text("Téléversement en cours...");
+    this.$root.find("#bi-pipeline-status, #bi-pipeline-intent, #bi-pipeline-result").empty();
+    this.unmountDashboardV1Renderer();
+    this.renderProgressPlaceholder("Lancement du pipeline", "Televersement du fichier");
+    this.setStage("progress");
     try {
       const fileUrl = await this.uploadFile(fileInput.files[0]);
       const datasetTitle = this.$root.find("#bi-pipeline-title").val() || fileInput.files[0].name;
@@ -175,6 +205,7 @@ class BIIntelligentPipeline {
       this.$root.find("#bi-pipeline-intent").empty();
       this.startPolling();
     } catch (err) {
+      this.setStage("input");
       frappe.msgprint({ title: "Erreur", message: String(err.message || err), indicator: "red" });
     } finally {
       $btn.prop("disabled", false).text("Lancer le nettoyage ETL");
@@ -228,8 +259,8 @@ class BIIntelligentPipeline {
       return window.__biStudioDashboardV1AssetPromises[src];
     };
 
-    this.dashboardV1AssetPromise = loadScript("/assets/bi_studio/js/dashboard_v1_utils.js")
-      .then(() => loadScript("/assets/bi_studio/js/dashboard_v1_renderer.js"))
+    this.dashboardV1AssetPromise = loadScript("/assets/bi_studio/js/dashboard_v1_utils.js?v=final-dashboard-20260520-4")
+      .then(() => loadScript("/assets/bi_studio/js/dashboard_v1_renderer.js?v=final-dashboard-20260520-4"))
       .then(() => window.BIStudioDashboardV1Renderer);
     return this.dashboardV1AssetPromise;
   }
@@ -259,7 +290,11 @@ class BIIntelligentPipeline {
         this.poll = null;
         if (data.status === "Dashboard Ready" && data.created_dashboard) {
           this.loadDashboard(data.created_dashboard, data);
+        } else {
+          this.setStage("progress");
         }
+      } else {
+        this.setStage("progress");
       }
     } catch (err) {
       console.error(err);
@@ -380,6 +415,7 @@ class BIIntelligentPipeline {
 
     this.$root.find("#bi-intent-submit").on("click", () => this.submitUserIntent(false));
     this.$root.find("#bi-intent-skip").on("click", () => this.submitUserIntent(true));
+    this.setStage("intent");
   }
 
   async submitUserIntent(skipIntent) {
@@ -409,6 +445,9 @@ class BIIntelligentPipeline {
     }
 
     try {
+      this.$root.find("#bi-pipeline-result").empty();
+      this.renderProgressPlaceholder("Generation du dashboard", "Transmission de vos choix a l'IA");
+      this.setStage("progress");
       await frappe.call({
         method: "bi_studio.api.excel_pipeline.submit_user_intent_and_generate",
         args: {
@@ -419,6 +458,7 @@ class BIIntelligentPipeline {
       this.$root.find("#bi-pipeline-intent").empty();
       this.startPolling();
     } catch (err) {
+      this.setStage("intent");
       frappe.msgprint({ title: "Erreur", message: String(err.message || err), indicator: "red" });
       $btn.prop("disabled", false).text("Générer le dashboard avec l'IA");
     }
@@ -426,6 +466,10 @@ class BIIntelligentPipeline {
 
   async retryAi() {
     if (!this.importName) return;
+    this.$root.find("#bi-pipeline-intent, #bi-pipeline-result").empty();
+    this.unmountDashboardV1Renderer();
+    this.renderProgressPlaceholder("Regeneration du dashboard", "Relance de la generation IA");
+    this.setStage("progress");
     await frappe.call({
       method: "bi_studio.api.excel_pipeline.retry_ai_generation",
       args: { import_name: this.importName },
@@ -445,9 +489,11 @@ class BIIntelligentPipeline {
 
   renderDashboard(data, statusData) {
     this.unmountDashboardV1Renderer();
+    this.$root.find("#bi-pipeline-status, #bi-pipeline-intent").empty();
     this.$root.find("#bi-pipeline-result").html(`
       <div id="bi-pipeline-dashboard-v1" class="bi-pipeline-dashboard-v1"></div>
     `);
+    this.setStage("dashboard");
 
     const mount = this.$root.find("#bi-pipeline-dashboard-v1")[0];
     const actions = [

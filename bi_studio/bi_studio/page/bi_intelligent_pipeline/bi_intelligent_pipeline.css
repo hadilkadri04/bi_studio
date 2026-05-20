@@ -1,4 +1,21 @@
-/* Pipeline IA — inherits all tokens from bi_studio.css via the .bi-studio-shell class. */
+/* Pipeline IA page styles. Keep core BI tokens here because this page loads on its own. */
+.bi-pipeline,
+body.bi-studio-active {
+  --wizio-font-stack: "DM Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --wizio-primary: #1b84ff;
+  --wizio-primary-dark: #0060df;
+  --wizio-primary-deeper: #004bb5;
+  --wizio-accent: #00c6ff;
+  --wizio-text-primary: #1a1f36;
+  --wizio-text-secondary: #525f7f;
+  --wizio-text-muted: #8898aa;
+  --wizio-border-light: #e8ecf4;
+  --wizio-shadow-sm: 0 2px 6px rgba(27, 132, 255, 0.06), 0 1px 3px rgba(0, 0, 0, 0.04);
+  --wizio-radius-sm: 8px;
+  --wizio-radius-md: 12px;
+  --wizio-radius-full: 9999px;
+}
+
 .bi-pipeline {
   display: flex;
   flex-direction: column;
@@ -9,7 +26,31 @@
 }
 
 .bi-pipeline .bi-card {
+  background: #ffffff;
+  border: 1px solid #e5eaf2;
+  border-top: 3px solid #2563eb;
+  border-radius: 8px;
+  box-shadow: 0 10px 26px rgba(16, 24, 40, 0.06);
+}
+
+.bi-pipeline .bi-card {
   padding: 20px 22px;
+}
+
+.bi-pipeline [data-pipeline-stage] {
+  display: none;
+}
+
+.bi-pipeline [data-pipeline-stage].is-active {
+  display: block;
+}
+
+.bi-pipeline .bi-card-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 12px;
 }
 
 .bi-pipeline .bi-card h3 {
@@ -17,6 +58,82 @@
   font-size: 15px;
   font-weight: 750;
   color: var(--wizio-text-primary);
+}
+
+.bi-pipeline .bi-card-title {
+  margin: 0;
+  color: #101828;
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.bi-pipeline .bi-form-row {
+  margin-bottom: 12px;
+}
+
+.bi-pipeline .bi-form-row label {
+  display: block;
+  color: #475467;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 5px;
+}
+
+.bi-pipeline .bi-input,
+.bi-pipeline .bi-select,
+.bi-pipeline .bi-textarea {
+  width: 100%;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: #ffffff;
+  color: #101828;
+}
+
+.bi-pipeline .bi-input:focus,
+.bi-pipeline .bi-select:focus,
+.bi-pipeline .bi-textarea:focus {
+  outline: 2px solid rgba(37, 99, 235, 0.18);
+  border-color: #2563eb;
+}
+
+.bi-pipeline .bi-table-wrap {
+  overflow: auto;
+  border: 1px solid #edf1f7;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.bi-pipeline .bi-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #ffffff;
+}
+
+.bi-pipeline .bi-table th,
+.bi-pipeline .bi-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #edf1f7;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.bi-pipeline .bi-table th {
+  color: #475467;
+  background: #f4f7fb;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0;
+  font-weight: 750;
+}
+
+.bi-pipeline .bi-table tr:nth-child(even) td {
+  background: #fbfdff;
+}
+
+.bi-pipeline .bi-table td.is-number,
+.bi-pipeline .bi-table th.is-number {
+  text-align: right;
 }
 
 /* --- Hero -------------------------------------------------------------- */

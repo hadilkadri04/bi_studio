@@ -172,13 +172,13 @@ class BIStudioApp {
   getSidebarItems() {
     const adminDependsOn = "frappe.session.user === 'Administrator' || frappe.user.has_role('System Manager')";
     return [
-      { label: "BI Studio", type: "Link", link_type: "URL", url: "/desk/bi_studio", icon: "bar-chart-3", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
-      { label: "Importer", type: "Link", link_type: "URL", url: "/desk/bi_intelligent_pipeline", icon: "upload-cloud", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
+      { label: "BI Studio", type: "Link", link_type: "Page", link_to: "bi_studio", icon: "bar-chart-3", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
+      { label: "Importer", type: "Link", link_type: "Page", link_to: "bi_intelligent_pipeline", icon: "upload-cloud", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
       { label: "Données", type: "Section Break", child: 0, collapsible: 1, indent: 0, keep_closed: 0, show_arrow: 0 },
-      { label: "Datasets", type: "Link", link_type: "URL", url: "/desk/bi_studio/datasets", icon: "database", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
-      { label: "Dashboards IA", type: "Link", link_type: "URL", url: "/desk/bi_studio/dashboards", icon: "layout-dashboard", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
+      { label: "Datasets", type: "Link", link_type: "Page", link_to: "bi_studio/datasets", icon: "database", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
+      { label: "Dashboards IA", type: "Link", link_type: "Page", link_to: "bi_studio/dashboards", icon: "layout-dashboard", child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
       { label: "Administration", type: "Section Break", display_depends_on: adminDependsOn, child: 0, collapsible: 1, indent: 0, keep_closed: 0, show_arrow: 0 },
-      { label: "Importations", type: "Link", link_type: "URL", url: "/desk/bi_studio/admin/imports", icon: "list-filter", display_depends_on: adminDependsOn, child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
+      { label: "Importations", type: "Link", link_type: "Page", link_to: "bi_studio/admin/imports", icon: "list-filter", display_depends_on: adminDependsOn, child: 0, collapsible: 0, indent: 0, keep_closed: 0, show_arrow: 0 },
     ];
   }
 
@@ -244,8 +244,8 @@ class BIStudioApp {
         return window.__biStudioDashboardV1AssetPromises[src];
       };
 
-      this.dashboardV1AssetPromise = loadScript("/assets/bi_studio/js/dashboard_v1_utils.js")
-        .then(() => loadScript("/assets/bi_studio/js/dashboard_v1_renderer.js"))
+      this.dashboardV1AssetPromise = loadScript("/assets/bi_studio/js/dashboard_v1_utils.js?v=final-dashboard-20260520-4")
+        .then(() => loadScript("/assets/bi_studio/js/dashboard_v1_renderer.js?v=final-dashboard-20260520-4"))
         .then(() => window.BIStudioDashboardV1Renderer);
       return this.dashboardV1AssetPromise;
     }

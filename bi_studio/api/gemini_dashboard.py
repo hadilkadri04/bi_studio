@@ -57,14 +57,14 @@ INTENT_RESPONSE_SCHEMA = {
             "description": "Numeric column names that should become KPI cards or measures.",
             "items": {"type": "string"},
             "minItems": 1,
-            "maxItems": 4,
+            "maxItems": 6,
         },
         "dimensions": {
             "type": "array",
             "description": "Categorical column names used to group or filter the analysis.",
             "items": {"type": "string"},
             "minItems": 1,
-            "maxItems": 4,
+            "maxItems": 6,
         },
         "chart_types": {
             "type": "array",
@@ -90,7 +90,7 @@ INTENT_RESPONSE_SCHEMA = {
             "description": "Column names that matter most for table/detail context.",
             "items": {"type": "string"},
             "minItems": 1,
-            "maxItems": 8,
+            "maxItems": 10,
         },
         "preferred_widgets": {
             "type": "array",
@@ -128,7 +128,7 @@ INTENT_RESPONSE_SCHEMA = {
             "description": "Exact column names to show in the detail table.",
             "items": {"type": "string"},
             "minItems": 1,
-            "maxItems": 8,
+            "maxItems": 10,
         },
         "reasoning": {
             "type": "array",

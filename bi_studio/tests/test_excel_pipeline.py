@@ -49,6 +49,28 @@ def json_dumps(value):
     return json.dumps(value, ensure_ascii=False)
 
 
+def _widget_signatures(widgets):
+    signatures = []
+    for widget in widgets:
+        data = widget.get("data") or {}
+        widget_type = widget.get("type")
+        source = data.get("source") or "main"
+        aggregation = data.get("aggregation") or "sum"
+        if widget_type == "filter":
+            signatures.append(("filter", source, data.get("metric") or ""))
+        elif widget_type == "kpi_card":
+            signatures.append(("kpi", source, data.get("metric") or "", aggregation))
+        elif widget_type in {"bar_chart", "pie_chart"}:
+            dimension = data.get("x") or data.get("category") or ""
+            metric = data.get("y") or data.get("value") or ""
+            signatures.append(("chart", source, dimension, metric, aggregation))
+        elif widget_type == "line_chart":
+            signatures.append(("trend", source, data.get("x") or "", data.get("y") or "", aggregation))
+        else:
+            signatures.append((widget_type, widget.get("id")))
+    return set(signatures)
+
+
 class TestEtlCleaning(unittest.TestCase):
     def test_clean_dataset_handles_currency_and_thousand_separators(self):
         df = _employees_df()
@@ -289,6 +311,28 @@ class TestJsonSchemaValidator(unittest.TestCase):
         self.assertEqual(spec["widgets"][0]["type"], "line_chart")
         self.assertEqual(spec["widgets"][0]["position"], {"x": 0, "y": 0, "w": 6, "h": 4})
         self.assertTrue(all("_priority" not in widget for widget in spec["widgets"]))
+
+    def test_backend_expands_intent_across_available_metrics_and_dimensions(self):
+        intent = {
+            "title": "Tableau de bord complet",
+            "preferred_widgets": ["kpi_card", "bar_chart", "line_chart", "pie_chart", "data_table"],
+            "kpis": ["monthly_salary"],
+            "dimensions": ["department"],
+            "chart_types": ["bar", "line", "pie", "table"],
+            "main_metric": "monthly_salary",
+            "main_dimension": "department",
+            "date_column": "start_date",
+        }
+        spec = build_dashboard_definition_from_intent(intent, self.schema, fallback_title="Fallback")
+        self.assertEqual(validate_dashboard_spec(spec, self.schema), [])
+
+        widget_types = [widget["type"] for widget in spec["widgets"]]
+        self.assertGreater(len(spec["widgets"]), 5)
+        self.assertLessEqual(len(spec["widgets"]), 12)
+        self.assertEqual(widget_types.count("kpi_card"), 2)
+        self.assertEqual(widget_types.count("line_chart"), 2)
+        self.assertGreaterEqual(widget_types.count("bar_chart"), 2)
+        self.assertEqual(len(_widget_signatures(spec["widgets"])), len(spec["widgets"]))
 
     def test_backend_builds_valid_fallback_when_intent_is_invalid(self):
         spec = build_dashboard_definition_from_intent(
